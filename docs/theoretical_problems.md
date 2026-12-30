@@ -1,6 +1,6 @@
 # Theoretical Problems — Solutions (Lab 02, Slide 3)
 
-This document solves the three manual problems from slide 3 of [Lab02-(MLPsentinel).pdf](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/Lab02-(MLPsentinel).pdf). The explanations use simple academic English and standard notation.
+This document solves the three manual problems from slide 3 of [Lab02-(MLPsentinel).pdf](../Lab02-%28MLPsentinel%29.pdf). The explanations use simple academic English and standard notation.
 
 ---
 

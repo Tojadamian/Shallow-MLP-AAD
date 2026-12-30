@@ -1,104 +1,189 @@
-# Lab 02 — Shallow and Improved MLP for Plastic Greenhouse Detection (Sentinel-2)
+# Lab 02: Greenhouse Detection with Sentinel-2
 
-This repository implements the Lab 02 practical work from [Lab02-(MLPsentinel).pdf](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/Lab02-(MLPsentinel).pdf) in two stages (MATLAB prototype → modular Python codebase) and extends it with an off-the-shelf model benchmark and an improved **v2 MLP**. All `.py` and `.m` files stay strictly `≤ 160` lines and include low-level English comments explaining each step.
+This project uses MATLAB and Python to study plastic greenhouse detection.
+It includes a small synthetic example, a real scene from Almeria, several
+baseline models, and an improved multilayer perceptron (MLP).
 
----
+## What is included
 
-## Project Structure
+- `src/mlp_sentinel/`: Python experiments and scene tools.
+- `matlab/`: MATLAB prototype and manual mask tools.
+- `tests/`: Python tests.
+- `data/synthetic_s2.csv` and `data/synthetic_s2.mat`: shared synthetic data.
+- `data/almeria/mask.png`: the original binary mask.
+- `data/almeria/mask_overlay.png`: the final mask over the original image.
+- `data/almeria/mask_polygons.mat`: editable polygons used for the mask.
+- `data/almeria/scene_reference.json`: scene geometry and pixel hashes.
+- `outputs/reference_results.json`: the original saved results, kept separately.
+- `docs/`: theory, historical results, and research notes.
 
-```text
-practice/
-├── Lab02-(MLPsentinel).pdf
-├── docs/
-│   ├── theoretical_problems.md          # Solutions to Slide 3 (Problems 1–3)
-│   ├── summary_and_roadmap.md           # Lab 02 synthetic + real v1 results and issues
-│   ├── external_models_and_sources.md   # Literature review + 35 verified sources
-│   └── mlp_improvement_research.md      # MLP upgrade study + 53 verified sources
-├── matlab/                              # Base-MATLAB (no toolbox) + DLT prototype
-│   ├── TrainMLP.m / TrainMLP_pure.m     # Faithful PDF trainer + base-MATLAB version
-│   ├── mlp_pure_core.m / mlp_pure_split_scale.m / find_best_f1_threshold.m
-│   ├── build_dataset.m / evaluate_metrics.m / save_lab02_figure.m
-│   ├── create_mask.m / label_background.m / apply_polygon_mask.m / blend_mask_overlay.m
-│   └── run_lab02.m / run_almeria.m      # Synthetic and real Almeria entry points
-├── src/mlp_sentinel/
-│   ├── config.py / data.py / data_real.py / balancing.py / evaluate.py
-│   ├── mlp_utils.py / train_mlp.py      # v1 Lab 02 baseline + leakage-free trainer
-│   ├── synthetic_experiments.py / pipeline.py / visualize.py
-│   ├── almeria_experiments.py / almeria_extensions.py / pipeline_almeria.py / visualize_almeria.py
-│   ├── benchmark_models.py / benchmark_plot.py           # RPGI, LogReg, RF, HistGB
-│   ├── features.py / calibration.py / spatial_eval.py    # v2 indices, 3x3/5x5 stats, morphology
-│   └── mlp_v2.py / pipeline_v2.py / v2_reporting.py / visualize_v2.py
-├── tests/                               # 21 unit & regression tests
-│   ├── test_pipeline.py / test_data_and_viz.py / test_mlp_v2.py
-├── data/                                # NOT included in delivery .zip (local only)
-├── outputs/                             # Saved JSON metrics and PNG figures
-├── requirements.txt
-└── pytest.ini
-```
+The real Sentinel-2 TIFF files are not included. The overlay shows the final
+labelled mask; it is not a recording of each labelling step. The polygon file
+can be opened with the MATLAB mask tool.
 
----
+## 1. Set up Python
 
-## How to Reproduce All Experiments (For Report & Presentation)
+The reference run used Python 3.9.6. Use Python 3.9 and run commands from the
+project root. The main package versions are fixed in `requirements.txt`.
 
-### 1. Setup Python Environment
+On macOS or Linux:
 
 ```bash
-cd /Users/damianstochla/Documents/Vigo/ADD/module3/practice
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/pytest -v                      # 21 unit & regression tests (~10 s)
+python3.9 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+export PYTHONPATH=src
+python -m pytest -v
 ```
 
-### 2. MATLAB Prototype (Optional Verification)
+On Windows PowerShell:
+
+```powershell
+py -3.9 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:PYTHONPATH = "src"
+python -m pytest -v
+```
+
+Keep the environment active and `PYTHONPATH` set for the remaining commands.
+The numerical results can vary slightly across computers and library builds,
+even with the same seed. The tests do not require the real TIFF files.
+
+## 2. Obtain the real scene
+
+The original bands were exported as single-band, 32-bit floating-point
+reflectance GeoTIFFs. The TIFF metadata records this grid:
+
+| Property | Value |
+| --- | --- |
+| Collection | Sentinel-2 L2A |
+| Date range in original file names | 28 December 2026, 00:00–23:59 UTC |
+| Bounding box, WGS 84 | west `-2.919617`, south `36.619386`, east `-2.324982`, north `36.910921` |
+| Grid | `2500` columns × `1530` rows, EPSG:4326 |
+| Bands | `B02 B03 B04 B05 B06 B07 B08 B8A B11 B12` |
+| Pixel size | about 21 m on the ground, not 10 m |
+
+The original product identifiers and all export settings were not saved.
+The date comes from the original file names; it does not prove which
+acquisitions were selected. The service may also reprocess or mosaic tiles.
+Therefore, a new download is not guaranteed to match the original.
+
+### Download with Copernicus Data Space
+
+1. Create a [Copernicus Data Space](https://dataspace.copernicus.eu/) account.
+2. Create an OAuth client as described in the
+   [authentication guide](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Overview/Authentication.html).
+   This is a client ID and secret, not your account password.
+3. Run:
+
+   ```bash
+   python -m mlp_sentinel.download_scene
+   ```
+
+4. Enter the client ID and secret when prompted. The secret is not displayed
+   or saved by the script. Do not share it. The download uses the
+   [Sentinel Hub Process API](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Process/Examples/S2L2A.html)
+   and may consume account quota. It skips existing band files.
+5. Check the download:
+
+   ```bash
+   python -m mlp_sentinel.verify_scene
+   ```
+
+The check compares the mask, grid, CRS, and decoded float32 pixels with the
+original data. It reports every mismatch and exits with an error. File-level
+TIFF compression and metadata outside the grid do not affect pixel hashes.
+If the check fails, the results are not an exact reproduction. Do not claim
+that they are. Ask the original author for the exact bands or identify the
+original product and export settings. Do not use the mask on a different grid.
+
+Alternatively, export the bands using
+[EO Browser](https://www.sentinel-hub.com/explore/eobrowser/user-guide/).
+Use the grid above and raw reflectance, not a visualized image. Put exactly one
+file named `*_B02_(Raw).tiff`, and likewise for each other band, in
+`data/almeria/`. Then run the same verification command. A true-colour TIFF is
+not needed. The mask and overlay are already provided.
+
+## 3. Run the experiments
+
+The Python pipelines write new JSON files to `outputs/` and figures to
+`outputs/figures/`. They overwrite earlier files with the same names.
+`outputs/reference_results.json` is not overwritten.
+
+Run these commands in order:
+
+```bash
+# Synthetic experiments, using the included MATLAB CSV.
+python -m mlp_sentinel.pipeline
+
+# Real scene: baseline and clean experiments.
+python -m mlp_sentinel.pipeline_almeria
+
+# Other models. This reads the preceding real-scene summary.
+python -m mlp_sentinel.benchmark_models
+
+# Improved MLP and ablation. This reads the benchmark for the plot.
+python -m mlp_sentinel.pipeline_v2
+```
+
+The real-scene runs may take several minutes and require several GB of memory.
+The default random seed is 42. A random split and a geographic split answer
+different questions. The benchmark and v2 also use different West validation
+splits, so their scores are not a controlled comparison of training splits.
+The original saved v1 real-scene summary includes all `3,825,000` pixels.
+The current code removes `4,204` no-data pixels and uses `3,820,796` pixels.
+Its v1 results will therefore differ from that original summary. The saved
+benchmark combines newer filtered model results with the older v1 summary.
+Running the pipelines in order gives the new benchmark an updated v1 summary.
+
+For the optional MATLAB prototype, open MATLAB in the project root:
 
 ```matlab
-cd('/Users/damianstochla/Documents/Vigo/ADD/module3/practice/matlab')
-run_lab02        % Generates data/synthetic_s2.csv, outputs/matlab_summary.json, PNG
-run_almeria      % Runs real Almeria scene (requires data/almeria/ 10 TIFFs + mask.png)
+cd('matlab')
+run_lab02
+run_almeria
 ```
 
-### 3. Python Pipelines (Synthetic, Real v1, Ready Models, Improved v2)
+`run_lab02` regenerates the synthetic data and overwrites the synthetic MATLAB
+summary. Back up files first if you need to keep them unchanged. MATLAB and
+Python use different training implementations, so their results need not be
+identical. `run_almeria` uses Deep Learning Toolbox when available and a
+base-MATLAB fallback otherwise. To edit the saved mask, first generate
+`outputs/figures/almeria_rgb_preview.png` after running the Python real-scene
+pipeline:
 
 ```bash
-# A) Synthetic parity benchmark against MATLAB (~15 s)
-PYTHONPATH=src .venv/bin/python -m mlp_sentinel.pipeline
-
-# B) Real Almeria v1 baseline: Exp A, B (50/50), A-Clean, B-Clean, C-SMOTE, Spatial Split (~7 min)
-PYTHONPATH=src .venv/bin/python -m mlp_sentinel.pipeline_almeria
-
-# C) Off-the-shelf model comparison: RPGI, LogisticRegression, RandomForest, HistGB (~35 s)
-PYTHONPATH=src .venv/bin/python -m mlp_sentinel.benchmark_models
-
-# D) Improved MLP (v2) controlled ablation: Step 0 -> Step 5 (~9 min)
-PYTHONPATH=src .venv/bin/python -m mlp_sentinel.pipeline_v2
+python -c "from PIL import Image; from mlp_sentinel.data_real import load_real_sentinel2, find_almeria_band_paths; from mlp_sentinel.visualize_almeria import make_almeria_rgb; img = load_real_sentinel2(find_almeria_band_paths())['img']; Image.fromarray((make_almeria_rgb(img) * 255).astype('uint8')).save('outputs/figures/almeria_rgb_preview.png')"
 ```
 
----
+Then run `create_mask` in MATLAB. Editing and saving replaces the mask, overlay,
+and polygon file. Keep copies if the original reference mask is needed.
 
-## Summary of Key Real Almería Results (`2026-12-28`, `1530 × 2500`, 10 bands)
+## 4. Compare with the original results
 
-### Unseen Geographic Test: West (El Ejido) → Unseen East (Almería City, `1,071,000` px, `4.02%` plastic)
+Open `outputs/reference_results.json`. Its `summaries` section contains the
+five original JSON summaries under their original file names without `.json`.
+Compare each new file in `outputs/` with the corresponding reference summary.
+For example:
 
-| Version / Model | Features | Precision | Recall | F1 | Accuracy | ROC-AUC | PR-AUC | FP | FN |
-| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **RPGI Index** (Yang 2017) | 3 bands | 44.79% | 80.76% | 57.62% | 95.23% | 0.9688 | 0.5452 | 42,836 | 8,283 |
-| **Logistic Regression** | 10 bands | 54.66% | 81.55% | 65.45% | 96.54% | 0.9784 | 0.6749 | 29,115 | 7,943 |
-| **Random Forest** (`200k` train) | 10 bands | 64.46% | 84.95% | 73.30% | 97.51% | 0.9830 | 0.7660 | 20,165 | 6,480 |
-| **HistGradientBoosting** | 10 bands | 64.77% | 85.84% | 73.83% | 97.55% | 0.9839 | 0.7699 | 20,093 | 6,095 |
-| **v1 Baseline MLP** (`HidSize=2`, `tanh`) | 10 bands | 67.89% | 81.86% | 74.22% | 97.71% | 0.9822 | 0.7527 | 16,668 | 7,807 |
-| **v2 Step 1** (`Clip+RobustScaler`, `(64,32) ReLU`) | 10 bands | 70.14% | 82.59% | 75.86% | 97.89% | 0.9839 | 0.7579 | 15,136 | 7,493 |
-| **v2 Step 2** (`+ 10 Spectral Indices`) | 20 spec | 70.16% | 81.93% | 75.59% | 97.87% | 0.9835 | 0.7487 | 14,996 | 7,779 |
-| **v2 Step 3** (`+ 3×3/5×5` Spatial, 5-px buffer) | 44 feat | 77.26% | **86.53%** | 81.63% | 98.43% | **0.9937** | **0.8713** | 10,963 | **5,799** |
-| **v2 Step 4** (`+ Isotonic Calibration`) | 44 feat | 77.26% | **86.53%** | 81.63% | 98.43% | **0.9937** | 0.8679 | 10,963 | **5,799** |
-| **v2 Step 5 (Final)** (`+ 3×3 Open/Close + min 20 px`) | 44 feat | **82.24%** | 85.84% | **84.00%** | **98.69%** | **0.9937** | 0.8679 | **7,980** | 6,096 |
+| Result | Reference location | New file |
+| --- | --- | --- |
+| Synthetic Python | `summaries.python_summary` | `outputs/python_summary.json` |
+| Synthetic MATLAB | `summaries.matlab_summary` | `outputs/matlab_summary.json` |
+| Real baseline | `summaries.almeria_python_summary` | `outputs/almeria_python_summary.json` |
+| Other models | `summaries.almeria_model_benchmark` | `outputs/almeria_model_benchmark.json` |
+| Improved MLP | `summaries.almeria_mlp_v2_summary` | `outputs/almeria_mlp_v2_summary.json` |
 
-- **Random 70/15/15 check (pure spectral, zero window overlap):** `v2 Step 2` (20 spectral features) reaches **`F1 = 89.20%`**, **`ROC-AUC = 0.9902`**, **`PR-AUC = 0.9438`**, outperforming both `v1 MLP` (`F1 = 88.28%`, `PR-AUC = 0.9242`) and `HistGradientBoosting` (`F1 = 88.81%`, `PR-AUC = 0.9381`).
-- **Diagnostic finding on Saerens SLD EM:** Unsupervised label-shift EM underestimated East prior (`0.60%` vs `4.02%`) because West (giant contiguous greenhouses) → East (smaller scattered urban-adjacent greenhouses) involves spatial covariate shift, not pure label shift.
-- **Figures ready for the report:** `outputs/figures/almeria_mlp_v2_ablation.png`, `outputs/figures/almeria_mlp_v2_maps.png`, `outputs/figures/almeria_model_benchmark.png`, `outputs/figures/almeria_dashboard.png`, `outputs/figures/matlab_lab02_results.png`, `outputs/figures/python_lab02_dashboard.png`.
+In the original v2 East test, the final mask has precision `82.24%`, recall
+`85.84%`, and F1 `84.00%`. These numbers use the original scene and mask.
+Full-scene scores include training pixels and are not independent test scores.
+In the original v2 summary, the final validation ROC-AUC and PR-AUC use binary
+predictions, while the final East values are copied from the preceding
+probability-based step. Do not treat them as equivalent measurements.
 
----
+## Sources
 
-## Delivery `.zip` Checklist (Teacher Requirements)
-
-- **Include:** `matlab/`, `src/`, `tests/`, `requirements.txt`, `pytest.ini`, `README.md`, your **Report (PDF)**, and your **Presentation slides (PDF)**.
-- **DO NOT include:** `data/` (no `.tiff`, `.mat`, `.csv`, or `mask.png` dataset files!), `.venv/`, `.pytest_cache/`, `__pycache__/`, or `MathWorks/`.
+- Copernicus Data Space: [Sentinel-2 L2A data and processing options](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/S2L2A.html).
+- Copernicus Data Space: [Process API examples](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Process/Examples/S2L2A.html).
+- Sentinel Hub: [EO Browser user guide](https://www.sentinel-hub.com/explore/eobrowser/user-guide/).

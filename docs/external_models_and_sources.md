@@ -1,12 +1,15 @@
 # External Models, Published Benchmarks, and Verified Sources for Sentinel-2 Plastic Greenhouse Detection
 
+> Correction: The local exported scene has pixels of about 21 m, not 10 m.
+> The native Sentinel-2 band resolutions and the resolutions in external studies are separate.
+
 This document reviews published methods, open-source repositories, and ready-to-use machine learning and Earth Observation (EO) models for mapping plastic-covered greenhouses (PCGs) in Sentinel-2 imagery, with special focus on Almería (Spain) and other Mediterranean agricultural regions. It compares reported literature results against our verified single-date Sentinel-2 L2A Almería MLP baseline and outlines practical models that can be run locally on our dataset.
 
 ---
 
 ## 1. Our Local Almería MLP Baseline (Reference Point)
 
-Our baseline results (summarized in [summary_and_roadmap.md](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/docs/summary_and_roadmap.md)) use a single Sentinel-2 L2A scene over Almería (`2026-12-28`, `1530 × 2500 = 3,825,000` pixels, `14.76%` plastic) with 10 raw optical bands (`B02, B03, B04, B05, B06, B07, B08, B8A, B11, B12`) and a shallow pixel-wise MLP (`HidSize = 2`):
+Our baseline results (summarized in [summary_and_roadmap.md](summary_and_roadmap.md)) use a single Sentinel-2 L2A scene over Almería (`2026-12-28`, `1530 × 2500 = 3,825,000` pixels, `14.76%` plastic) with 10 raw optical bands (`B02, B03, B04, B05, B06, B07, B08, B8A, B11, B12`) and a shallow pixel-wise MLP (`HidSize = 2`):
 
 | Our Local MLP Experiment | Evaluation Protocol | Precision | Recall | F1 | Accuracy | ROC-AUC | PR-AUC |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -1,6 +1,9 @@
 # Summary, Issues, and Roadmap (Lab 02 — MLP on Sentinel-2 Data)
 
-This report summarizes the completed Lab 02 work from [Lab02-(MLPsentinel).pdf](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/Lab02-(MLPsentinel).pdf), covering the theoretical solutions, the MATLAB prototype, and the Python project.
+> This is a historical report. Later v2 results are in `../outputs/reference_results.json`.
+> Some items in the roadmap have already been completed. The exported scene grid is about 21 m per pixel.
+
+This report summarizes the completed Lab 02 work from [Lab02-(MLPsentinel).pdf](../Lab02-%28MLPsentinel%29.pdf), covering the theoretical solutions, the MATLAB prototype, and the Python project.
 
 ---
 
@@ -65,7 +68,7 @@ Using the manual polygon mask (`data/almeria/mask.png`, `564,659` plastic pixels
 - **Tuning the threshold on real imbalanced validation fixes most of the bias:** In `B-Clean` and `C-SMOTE`, choosing `th` on the real imbalanced validation set automatically raised the threshold from `0.50` to `0.90` (`0.88` fine), cutting false positives from `217,673` down to `~59,000` and lifting F1 from `81.21%` back to `87.15%` (`87.08%`). Still, training directly on the real imbalanced distribution (`A-Clean`) kept the best `PR-AUC` (`0.9242` vs `0.9157`/`0.9148`).
 - **Geographic generalization gap:** Training on West (El Ejido, `18.94%` plastic) and testing on unseen East (Almería city, `4.02%` plastic) shows why `Accuracy` is misleading: Accuracy appears higher (`97.92%` vs `95.98%`), while **F1 drops by `13.25` points** (`89.15%` → `75.90%`) and **PR-AUC drops from `0.9366` to `0.7598`**, driven by lower plastic density plus urban roofs, roads, and coastal sand.
 
-Figures: [almeria_dashboard.png](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/outputs/figures/almeria_dashboard.png) and [almeria_error_map.png](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/outputs/figures/almeria_error_map.png).
+Figures: [almeria_dashboard.png](../outputs/figures/almeria_dashboard.png) and [almeria_error_map.png](../outputs/figures/almeria_error_map.png).
 
 ---
 

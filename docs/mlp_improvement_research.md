@@ -1,12 +1,16 @@
 # Research Report: Proven Techniques to Improve Our MLP for Sentinel-2 Plastic Greenhouse Detection
 
-This report investigates literature-backed, practical methods to improve our current Multilayer Perceptron (MLP) model for mapping plastic-covered greenhouses (PCGs) in Sentinel-2 Level-2A imagery of Almería, Spain. All recommendations are tailored to our real Almería dataset, our current Python codebase ([mlp_utils.py](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/src/mlp_sentinel/mlp_utils.py), [train_mlp.py](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/src/mlp_sentinel/train_mlp.py), [data_real.py](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/src/mlp_sentinel/data_real.py)), and our local environment (`scikit-learn 1.5.2`, `scipy 1.13.1`, `numpy 1.26.4`).
+> Correction: The original exported scene has pixels of about 21 m, not 10 m.
+> Statements below that convert this scene's pixels to metres using 10 m are estimates for a different grid.
+> The physical size of the spatial windows and buffers is therefore larger than stated below.
+
+This report investigates literature-backed, practical methods to improve our current Multilayer Perceptron (MLP) model for mapping plastic-covered greenhouses (PCGs) in Sentinel-2 Level-2A imagery of Almería, Spain. All recommendations are tailored to our real Almería dataset, our current Python codebase ([mlp_utils.py](../src/mlp_sentinel/mlp_utils.py), [train_mlp.py](../src/mlp_sentinel/train_mlp.py), [data_real.py](../src/mlp_sentinel/data_real.py)), and our local environment (`scikit-learn 1.5.2`, `scipy 1.13.1`, `numpy 1.26.4`).
 
 ---
 
 ## Executive Summary and Baseline Diagnosis
 
-Our current baseline MLP (ported from [Lab02-(MLPsentinel).pdf](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/Lab02-(MLPsentinel).pdf)) operates on the real Almería Sentinel-2 L2A scene (`2026-12-28`, `1530 × 2500 = 3,825,000` pixels, `564,659` positive plastic pixels = `14.76%`, 10 raw bands `B2`–`B12`). The pipeline applies `VarianceThreshold(0.0)` $\rightarrow$ `MinMaxScaler(-1, 1)` $\rightarrow$ a single `tanh` hidden layer with `HidSize = 2` (forced by the covariance energy rule $Q > 0.9$), logistic output, Adam (`learning_rate_init = 0.01`, `n_iter_no_change = 20`), and F1 thresholding (`delta = 0.1`, also tested at `delta = 0.01`).
+Our current baseline MLP (ported from [Lab02-(MLPsentinel).pdf](../Lab02-%28MLPsentinel%29.pdf)) operates on the real Almería Sentinel-2 L2A scene (`2026-12-28`, `1530 × 2500 = 3,825,000` pixels, `564,659` positive plastic pixels = `14.76%`, 10 raw bands `B2`–`B12`). The pipeline applies `VarianceThreshold(0.0)` $\rightarrow$ `MinMaxScaler(-1, 1)` $\rightarrow$ a single `tanh` hidden layer with `HidSize = 2` (forced by the covariance energy rule $Q > 0.9$), logistic output, Adam (`learning_rate_init = 0.01`, `n_iter_no_change = 20`), and F1 thresholding (`delta = 0.1`, also tested at `delta = 0.01`).
 
 | Baseline Run (Real Almería Scene) | Evaluation Set | Precision | Recall | F1 | ROC-AUC | PR-AUC |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -14,7 +18,7 @@ Our current baseline MLP (ported from [Lab02-(MLPsentinel).pdf](file:///Users/da
 | **Exp B** (50/50 undersampling, `th = 0.50`) | Full Scene (14.76%) | 71.07% | 94.72% | **81.21%** | 0.9848 | 0.9140 |
 | **Spatial Split** (West El Ejido 18.94% $\rightarrow$ East) | Unseen East Test (4.02%) | **71.04%** | **81.47%** | **75.90%** | 0.9824 | **0.7598** |
 
-Inspecting our error maps ([summary_and_roadmap.md](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/docs/summary_and_roadmap.md)) together with direct statistics of our local raster data reveals **five concrete root causes** behind the `13.25`-point F1 drop on the unseen East region:
+Inspecting our error maps ([summary_and_roadmap.md](summary_and_roadmap.md)) together with direct statistics of our local raster data reveals **five concrete root causes** behind the `13.25`-point F1 drop on the unseen East region:
 
 1. **Spectral ambiguity on bright non-plastic surfaces:** Without explicit spectral indices and SWIR ratios, the shallow MLP confuses bright urban roofs, roads, coastal beaches/sand, and industrial/airport concrete with whitewashed or bright polyethylene roofs (false positives), while missing darker, aged, or dust-covered roofs and mixed polygon edges (false negatives).
 2. **Zero spatial context:** Every pixel is classified independently. Isolated bright urban pixels and narrow road segments trigger "salt-and-pepper" false positives even when surrounded by non-greenhouse land cover.
@@ -41,7 +45,7 @@ Sentinel-2's Multi-Spectral Instrument (MSI) records 13 optical bands (ESA Senti
 | **B11** | SWIR 1 | 1610 | 20 m | Moisture sensitivity; strong contrast between concrete/soil and PE roofs |
 | **B12** | SWIR 2 | 2190 | 20 m | Mineral/concrete high reflectance vs. stronger attenuation on plastic/crops |
 
-*(Note: `load_real_sentinel2()` in [data_real.py](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/src/mlp_sentinel/data_real.py) currently resamples 20 m bands to 10 m using nearest-neighbor indexing. Switching 20 m bands to bilinear resampling is a minor optional refinement for cleaner polygon boundaries.)*
+*(Note: `load_real_sentinel2()` in [data_real.py](../src/mlp_sentinel/data_real.py) currently resamples 20 m bands to 10 m using nearest-neighbor indexing. Switching 20 m bands to bilinear resampling is a minor optional refinement for cleaner polygon boundaries.)*
 
 ### 1.2 Verified Spectral Index Formulas for Sentinel-2
 
@@ -124,7 +128,7 @@ Recent large-scale tabular benchmarks demonstrate that a **properly scaled, wide
 
 ### 3.1 Why `HidSize = 2` Is a Severe Bottleneck
 
-In [mlp_utils.py](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/src/mlp_sentinel/mlp_utils.py), `hidden_size_from_variance()` trains a 10-neuron hidden layer, computes the covariance matrix $M$ of hidden activations, and sums **squared eigenvalues** $\lambda_i^2$ (`eigvalsh(M) ** 2`) until $Q > 0.90$. This creates a double failure:
+In [mlp_utils.py](../src/mlp_sentinel/mlp_utils.py), `hidden_size_from_variance()` trains a 10-neuron hidden layer, computes the covariance matrix $M$ of hidden activations, and sums **squared eigenvalues** $\lambda_i^2$ (`eigvalsh(M) ** 2`) until $Q > 0.90$. This creates a double failure:
 
 1. **Mathematical over-pruning:** Squaring eigenvalues exaggerates the largest eigenvalue quadratically (for example, variance eigenvalues `[3.0, 1.5, 0.8, 0.5, 0.3]` have a top-2 variance share of `73.8%`, but squaring them gives `[9.0, 2.25, 0.64, 0.25, 0.09]`, pushing the top-2 share to `92.0% > 90%`). Combined with collinear optical bands, the rule hits its hard floor of `HidSize = 2` on every single run.
 2. **Representational bottleneck:** A `10 → 2 → 1` MLP has only **25 trainable parameters** (`10×2 + 2 + 2×1 + 1`). Every pixel—whether urban concrete, coastal sand, dark aged greenhouse, whitewashed roof, ocean, or forest—is compressed into just 2 scalar hidden features $(h_1, h_2)$, where the output unit can draw only **one straight line**.
@@ -160,7 +164,7 @@ Just ~50 specular-glint pixels collapse the effective dynamic range of nearly th
 
 ### 3.3 Activation Functions: `ReLU`, `GELU`, and `SiLU` vs. `tanh`
 
-As derived in [theoretical_problems.md](file:///Users/damianstochla/Documents/Vigo/ADD/module3/practice/docs/theoretical_problems.md), `tanh` has derivative $\operatorname{sech}^2(v) = 1 - \tanh^2(v)$, which vanishes toward `0` whenever pre-activations become large (saturation), slowing convergence in deeper networks.
+As derived in [theoretical_problems.md](theoretical_problems.md), `tanh` has derivative $\operatorname{sech}^2(v) = 1 - \tanh^2(v)$, which vanishes toward `0` whenever pre-activations become large (saturation), slowing convergence in deeper networks.
 - **`ReLU`** ($\max(0, v)$, Glorot et al., 2011): Non-saturating on the positive side, sparse, fast, and directly supported in `scikit-learn` via `MLPClassifier(activation="relu")`. Ideal for **Phase 1 and Phase 2**.
 - **`GELU`** ($v\,\Phi(v)$, Hendrycks & Gimpel, 2016) and **`SiLU` / Swish** ($v\,\sigma(v)$, Elfwing et al., 2018): Smooth, non-monotonic modern activations that eliminate the zero-gradient discontinuity at $v = 0$ and frequently yield slightly better calibration and accuracy in tabular MLPs. Ideal for **Phase 3 (PyTorch)** via `torch.nn.GELU` or `torch.nn.SiLU`.
 
