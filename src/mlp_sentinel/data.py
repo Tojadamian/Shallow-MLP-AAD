@@ -1,16 +1,27 @@
-"""Data loading and synthetic Sentinel-2 scene generation."""
+"""Synthetic Sentinel-2 dataset loading, generation, and pixel-map helpers."""
 
 import csv
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List
 
 import numpy as np
 
 from .config import BAND_NAMES
+from .data_real import ALMERIA_DIR, find_almeria_band_paths, load_real_sentinel2
+
+__all__ = [
+    "ALMERIA_DIR",
+    "find_almeria_band_paths",
+    "flat_to_map",
+    "generate_synthetic_scene",
+    "load_real_sentinel2",
+    "load_synthetic_csv",
+]
 
 
 def load_synthetic_csv(csv_path: Path) -> Dict[str, object]:
     """Load the exact CSV dataset exported by MATLAB build_dataset.m."""
+    # Parse CSV rows exported by MATLAB (10 bands + label + 1-based row/col)
     rows: List[List[float]] = []
     with Path(csv_path).open("r", newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
@@ -21,12 +32,14 @@ def load_synthetic_csv(csv_path: Path) -> Dict[str, object]:
             c_idx = float(rec["col"])
             rows.append(band_vals + [label, r_idx, c_idx])
 
+    # Convert to float32 features and shift MATLAB 1-based indices to 0-based
     arr = np.asarray(rows, dtype=np.float32)
     X = arr[:, :10]
     y = arr[:, 10].astype(np.int64)
-    r_coords = arr[:, 11].astype(np.int64) - 1  # MATLAB is 1-indexed
+    r_coords = arr[:, 11].astype(np.int64) - 1
     c_coords = arr[:, 12].astype(np.int64) - 1
 
+    # Scatter pixels into (H, W) grids so MATLAB column-major order never transposes
     H = int(r_coords.max()) + 1
     W = int(c_coords.max()) + 1
     img = np.zeros((H, W, 10), dtype=np.float32)
@@ -67,6 +80,7 @@ def generate_synthetic_scene(seed: int = 42, H: int = 200, W: int = 200) -> Dict
     rng = np.random.default_rng(seed)
     cc, rr = np.meshgrid(np.arange(1, W + 1), np.arange(1, H + 1))
 
+    # Create synthetic coastline, two greenhouse ellipses, and bright cloud/urban distractors
     coast = 82.0 + 12.0 * np.sin(cc / 25.0) + 6.0 * np.cos(cc / 11.0)
     is_land = rr < coast
 
@@ -84,6 +98,7 @@ def generate_synthetic_scene(seed: int = 42, H: int = 200, W: int = 200) -> Dict
     mu_bright = np.array([0.38, 0.37, 0.36, 0.36, 0.37, 0.38, 0.39, 0.38, 0.34, 0.29])
     mu_plastic = np.array([0.42, 0.43, 0.41, 0.39, 0.38, 0.39, 0.40, 0.39, 0.27, 0.20])
 
+    # Sample noisy reflectance per band and clip to valid [0, 1] reflectance range
     img = np.zeros((H, W, 10), dtype=np.float32)
     for b in range(10):
         band = mu_water[b] + 0.015 * rng.standard_normal((H, W))
@@ -102,72 +117,4 @@ def generate_synthetic_scene(seed: int = 42, H: int = 200, W: int = 200) -> Dict
         "W": W,
         "band_names": list(BAND_NAMES),
         "source": f"python_synthetic_seed_{seed}",
-    }
-
-
-def _read_single_band(path: Path) -> np.ndarray:
-    """Read a single raster band via rasterio (if installed) or Pillow."""
-    try:
-        import rasterio  # type: ignore
-
-        with rasterio.open(path) as src:
-            return src.read(1).astype(np.float32)
-    except ImportError:
-        from PIL import Image
-
-        return np.asarray(Image.open(path), dtype=np.float32)
-
-
-def _resize_to_shape(arr: np.ndarray, target_h: int, target_w: int) -> np.ndarray:
-    """Resize a 2D band to the target 10 m grid using nearest-neighbor sampling."""
-    h_in, w_in = arr.shape
-    r_idx = np.clip(np.round(np.linspace(0, h_in - 1, target_h)).astype(int), 0, h_in - 1)
-    c_idx = np.clip(np.round(np.linspace(0, w_in - 1, target_w)).astype(int), 0, w_in - 1)
-    return arr[np.ix_(r_idx, c_idx)]
-
-
-def load_real_sentinel2(
-    band_paths: Dict[str, Path],
-    mask_path: Optional[Path] = None,
-) -> Dict[str, object]:
-    """Load real Sentinel-2 band files (10 kept bands; 60 m bands are ignored).
-
-    Parameters
-    ----------
-    band_paths : mapping from band name (e.g. 'B2', 'B3', ..., 'B12') to file path.
-    mask_path  : optional path to a binary ground-truth mask image.
-    """
-    missing = [b for b in BAND_NAMES if b not in band_paths]
-    if missing:
-        raise ValueError(f"Missing required Sentinel-2 bands: {missing}")
-
-    ref_band = _read_single_band(Path(band_paths["B2"]))
-    target_h, target_w = ref_band.shape
-
-    if mask_path is not None:
-        mask_raw = _read_single_band(Path(mask_path))
-        if mask_raw.ndim == 3:
-            mask_raw = mask_raw[:, :, 0]
-        if mask_raw.shape != (target_h, target_w):
-            mask_raw = _resize_to_shape(mask_raw, target_h, target_w)
-        mask = (mask_raw > 0.5).astype(np.int64)
-    else:
-        mask = np.zeros((target_h, target_w), dtype=np.int64)
-
-    img = np.zeros((target_h, target_w, 10), dtype=np.float32)
-    for i, name in enumerate(BAND_NAMES):
-        band = _read_single_band(Path(band_paths[name]))
-        if band.shape != (target_h, target_w):
-            band = _resize_to_shape(band, target_h, target_w)
-        img[:, :, i] = band
-
-    return {
-        "X": img.reshape(target_h * target_w, 10),
-        "y": mask.reshape(target_h * target_w),
-        "img": img,
-        "mask": mask,
-        "H": target_h,
-        "W": target_w,
-        "band_names": list(BAND_NAMES),
-        "source": "real_sentinel2",
     }

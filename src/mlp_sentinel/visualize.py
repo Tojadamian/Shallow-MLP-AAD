@@ -11,6 +11,7 @@ import numpy as np
 
 def make_rgb(img: np.ndarray, scale: float = 0.45) -> np.ndarray:
     """Build a normalized RGB composite from bands B4 (Red), B3 (Green), B2 (Blue)."""
+    # Band order is B2(0), B3(1), B4(2) -> reorder to [R, G, B]
     rgb = np.stack([img[:, :, 2], img[:, :, 1], img[:, :, 0]], axis=-1)
     return np.clip(rgb / scale, 0.0, 1.0)
 
@@ -19,6 +20,7 @@ def make_cyan_overlay(rgb: np.ndarray, det_mask: np.ndarray, alpha: float = 0.65
     """Overlay detected plastic pixels in cyan on top of the RGB scene."""
     out = rgb.copy()
     mask = det_mask.astype(bool)
+    # Blend positive pixels toward pure cyan [0, 1, 1]
     out[mask, 0] = (1.0 - alpha) * out[mask, 0]
     out[mask, 1] = (1.0 - alpha) * out[mask, 1] + alpha * 1.0
     out[mask, 2] = (1.0 - alpha) * out[mask, 2] + alpha * 1.0
@@ -119,6 +121,7 @@ def plot_training_and_comparison(
     """Plot training loss curves alongside MATLAB-vs-Python metric comparison."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
 
+    # Left panel: cross-entropy training loss per epoch
     for label, curve in loss_curves.items():
         if curve:
             ax1.plot(range(1, len(curve) + 1), curve, linewidth=1.6, label=label)
@@ -128,6 +131,7 @@ def plot_training_and_comparison(
     ax1.legend(fontsize=8)
     ax1.grid(True, alpha=0.3)
 
+    # Right panel: full-scene Precision, Recall, and F1 bars across MATLAB and Python
     names = [r[0] for r in comparison_rows]
     precs = [100 * r[1] for r in comparison_rows]
     recs = [100 * r[2] for r in comparison_rows]

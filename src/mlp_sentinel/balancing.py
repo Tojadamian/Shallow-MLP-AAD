@@ -15,12 +15,14 @@ def undersample_balanced(
 
     Returns (X_bal, y_bal, selected_indices).
     """
+    # Separate positive (plastic) and negative (background) sample indices
     rng = np.random.default_rng(random_state)
     pos_idx = np.flatnonzero(y == 1)
     neg_idx = np.flatnonzero(y == 0)
     if len(pos_idx) == 0 or len(neg_idx) == 0:
         raise ValueError("Both classes must be present before undersampling.")
 
+    # Randomly downsample the larger class without replacement to reach a 50/50 split
     if len(neg_idx) > len(pos_idx):
         neg_keep = rng.choice(neg_idx, size=len(pos_idx), replace=False)
         pos_keep = pos_idx
@@ -28,6 +30,7 @@ def undersample_balanced(
         pos_keep = rng.choice(pos_idx, size=len(neg_idx), replace=False)
         neg_keep = neg_idx
 
+    # Merge both classes and shuffle row order
     bal_idx = np.concatenate([pos_keep, neg_keep])
     rng.shuffle(bal_idx)
     return X[bal_idx], y[bal_idx], bal_idx
@@ -49,9 +52,11 @@ def _smote_oversample(
         pick = rng.integers(0, len(X_min), size=n_to_add)
         return X_min[pick].copy()
 
+    # Find k nearest minority neighbors for every minority point (skip self at col 0)
     nn = NearestNeighbors(n_neighbors=k + 1).fit(X_min)
     neigh_idx = nn.kneighbors(X_min, return_distance=False)[:, 1:]
 
+    # Interpolate synthetic points linearly along segments between pairs of neighbors
     base_idx = rng.integers(0, len(X_min), size=n_to_add)
     nbr_pos = rng.integers(0, k, size=n_to_add)
     nbr_idx = neigh_idx[base_idx, nbr_pos]
@@ -85,6 +90,7 @@ def hybrid_balance(
     if len(pos_idx) == 0 or len(neg_idx) == 0:
         raise ValueError("Both classes must be present before balancing.")
 
+    # Step 1: cap majority count at k * n_minority (keeps more hard negatives than 50/50)
     target_neg = min(len(neg_idx), k * len(pos_idx))
     neg_keep = rng.choice(neg_idx, size=target_neg, replace=False)
 
@@ -92,6 +98,7 @@ def hybrid_balance(
     X_pos = X[pos_idx]
     n_to_add = target_neg - len(pos_idx)
 
+    # Step 2: grow minority class up to target_neg using SMOTE or random duplication
     if n_to_add > 0:
         if method == "smote":
             X_syn = _smote_oversample(X_pos, n_to_add, rng)

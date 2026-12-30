@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Dict
 
 # 10 Sentinel-2 bands kept after dropping the 60 m atmospheric bands (B1, B9, B10)
 BAND_NAMES = ("B2", "B3", "B4", "B5", "B6", "B7", "B8", "B8A", "B11", "B12")
-DROPPED_BANDS_60M = ("B1", "B9", "B10")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
@@ -51,3 +51,15 @@ class ExperimentConfig:
     energy_th: float = 0.9              # squared-eigenvalue energy threshold
     threshold_delta: float = 0.1        # grid step for F1 threshold search
     random_state: int = 42
+
+
+def default_synthetic_configs(seed: int = 42) -> Dict[str, ExperimentConfig]:
+    """Return the default ExperimentConfig map for the synthetic Lab 02 suite."""
+    return {
+        "a": ExperimentConfig(name="exp_A_pdf_baseline", mode="pdf_baseline", balancing="none", random_state=seed),
+        "b": ExperimentConfig(name="exp_B_pdf_baseline", mode="pdf_baseline", balancing="undersample_50_50", random_state=seed),
+        "ac": ExperimentConfig(name="exp_A_clean", mode="clean", balancing="none", random_state=seed),
+        "bc": ExperimentConfig(name="exp_B_clean", mode="clean", balancing="undersample_50_50", random_state=seed),
+        "c": ExperimentConfig(name="exp_C_smote", mode="clean", balancing="hybrid", hybrid_k=3, hybrid_method="smote", random_state=seed),
+        "r": ExperimentConfig(name="exp_C_replicate", mode="clean", balancing="hybrid", hybrid_k=3, hybrid_method="replicate", random_state=seed),
+    }

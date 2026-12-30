@@ -7,6 +7,7 @@
 %   cm = [TN, FN; FP, TP]
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 function m = evaluate_metrics(y_true, prob, th)
+% Binarize probabilities using strict '>' and count confusion matrix cells
 y_true = double(y_true(:))';
 prob = double(prob(:))';
 pred = double(prob > th);
@@ -16,6 +17,7 @@ FN = sum((pred == 0) & (y_true == 1));
 FP = sum((pred == 1) & (y_true == 0));
 TP = sum((pred == 1) & (y_true == 1));
 
+% Compute standard binary metrics with zero-division guards
 N = TN + FN + FP + TP;
 accuracy = (TP + TN) / max(N, 1);
 if (TP + FP) > 0
@@ -70,6 +72,7 @@ if pos_total == 0 || neg_total == 0
     auc = NaN;
     return;
 end
+% Sort scores descending so cumulative sums trace TPR and FPR across all cutoffs
 [sorted_scores, order] = sort(scores, 'descend');
 y_sorted = y_true(order);
 

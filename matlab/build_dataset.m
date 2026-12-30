@@ -42,7 +42,12 @@ elseif strcmpi(mode, 'real')
     if ndims(mask_img) == 3
         mask_img = mask_img(:, :, 1);
     end
-    mask = double(mask_img > 0.5);
+    % Support both [0, 1] masks and [0, 255] uint8 PNGs (including anti-aliased edges)
+    if max(mask_img(:)) > 1
+        mask = double(mask_img > 127);
+    else
+        mask = double(mask_img > 0.5);
+    end
     [H, W] = size(mask);
 
     img = zeros(H, W, 10);

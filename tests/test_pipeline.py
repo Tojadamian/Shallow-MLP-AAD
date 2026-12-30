@@ -1,12 +1,19 @@
-"""Unit tests and PDF-reference checks for mlp_sentinel."""
+"""Unit tests for training, splitting, balancing, config wiring, and metrics."""
 
 import numpy as np
 import pytest
 
 from mlp_sentinel.balancing import hybrid_balance, undersample_balanced
-from mlp_sentinel.config import DATA_DIR, PDF_REFERENCE
+from mlp_sentinel.config import (
+    DATA_DIR,
+    PDF_REFERENCE,
+    ExperimentConfig,
+    default_synthetic_configs,
+)
 from mlp_sentinel.data import flat_to_map, generate_synthetic_scene, load_synthetic_csv
-from mlp_sentinel.evaluate import compute_metrics, project_to_prior
+from mlp_sentinel.evaluate import compute_metrics, predict_proba_chunked, project_to_prior
+from mlp_sentinel.mlp_utils import three_way_split
+from mlp_sentinel.synthetic_experiments import run_synthetic_suite
 from mlp_sentinel.train_mlp import best_f1_threshold, train_mlp, train_mlp_clean
 
 
@@ -48,15 +55,44 @@ def test_balancing_methods():
     n_pos = int(y.sum())
     assert n_pos > 0
 
-    Xb, yb, _ = undersample_balanced(X, y, random_state=7)
+    _, yb, _ = undersample_balanced(X, y, random_state=7)
     assert int((yb == 0).sum()) == int((yb == 1).sum()) == n_pos
 
     Xs, ys = hybrid_balance(X, y, k=2, method="smote", random_state=7)
     assert int((ys == 0).sum()) == int((ys == 1).sum()) == min(int((y == 0).sum()), 2 * n_pos)
     assert not np.isnan(Xs).any()
 
-    Xr, yr = hybrid_balance(X, y, k=2, method="replicate", random_state=7)
+    _, yr = hybrid_balance(X, y, k=2, method="replicate", random_state=7)
     assert int((yr == 0).sum()) == int((yr == 1).sum()) == min(int((y == 0).sum()), 2 * n_pos)
+
+
+def test_three_way_split():
+    y = np.array([0] * 850 + [1] * 150, dtype=np.int64)
+    tr, va, te = three_way_split(y, 70, 15, 15, seed=42)
+    tr2, va2, te2 = three_way_split(y, 70, 15, 15, seed=42)
+
+    assert len(tr) == 700 and len(va) == 150 and len(te) == 150
+    all_idx = np.concatenate([tr, va, te])
+    assert len(np.unique(all_idx)) == len(y)
+    assert np.array_equal(np.sort(all_idx), np.arange(len(y)))
+    for part in (tr, va, te):
+        assert y[part].mean() == pytest.approx(0.15, abs=0.01)
+    assert np.array_equal(tr, tr2) and np.array_equal(va, va2) and np.array_equal(te, te2)
+
+
+def test_predict_proba_chunked():
+    data = generate_synthetic_scene(seed=3, H=40, W=40)
+    X, y = data["X"], data["y"]
+    net, _, _ = train_mlp(X, y, 70, 15, 15, hid_size=2, random_state=3)
+
+    expected = net.predict_proba(X)[:, 1].astype(np.float32)
+    single_chunk = predict_proba_chunked(net, X, chunk_size=5000)
+    multi_chunk = predict_proba_chunked(net, X, chunk_size=137)
+
+    assert single_chunk.dtype == np.float32
+    assert multi_chunk.dtype == np.float32
+    assert np.allclose(single_chunk, expected, atol=1e-6)
+    assert np.allclose(multi_chunk, expected, atol=1e-6)
 
 
 def test_train_mlp_baseline_and_clean():
@@ -72,11 +108,30 @@ def test_train_mlp_baseline_and_clean():
     # Clean mode smoke test
     n_tr = int(0.7 * len(y))
     n_va = int(0.85 * len(y))
-    net_c, rst_c, th_c = train_mlp_clean(
+    _, rst_c, th_c = train_mlp_clean(
         X[:n_tr], y[:n_tr], X[n_tr:n_va], y[n_tr:n_va], hid_size=0, random_state=1
     )
     assert rst_c["hid_size"] >= 2
     assert 0.0 < th_c <= 1.0
+
+
+def test_experiment_config_wiring():
+    cfgs = default_synthetic_configs(seed=5)
+    assert set(cfgs.keys()) == {"a", "b", "ac", "bc", "c", "r"}
+    assert all(isinstance(c, ExperimentConfig) for c in cfgs.values())
+    fast_cfgs = {
+        k: ExperimentConfig(
+            name=c.name, mode=c.mode, balancing=c.balancing,
+            hybrid_k=c.hybrid_k, hybrid_method=c.hybrid_method,
+            hid_size=2, random_state=5,
+        )
+        for k, c in cfgs.items()
+    }
+    data = generate_synthetic_scene(seed=5, H=60, W=60)
+    res = run_synthetic_suite(data["X"], data["y"], seed=5, configs=fast_cfgs)
+    assert res["a"][0]["hid_size"] == 2
+    assert res["c"][0]["hid_size"] == 2
+    assert res["r"][0]["hid_size"] == 2
 
 
 def test_matlab_csv_loads_if_present():

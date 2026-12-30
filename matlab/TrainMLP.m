@@ -42,17 +42,22 @@ if (HidSize < 2)
     aux3 = aux1 - aux2;
     Maux = (aux3 * aux3') / size(aux3, 2);
     lambda2 = sort(abs(eig(Maux)).^2, 'descend');
-    idx = 1;
-    energy_th = 0.9;
-    while (idx < length(lambda2))
-        Q = sum(lambda2(1:idx)) / sum(lambda2);
-        if (Q > energy_th)
-            break;
-        elseif (idx < length(lambda2))
-            idx = idx + 1;
+    denom = sum(lambda2);
+    if denom == 0
+        HidSize = 2;
+    else
+        idx = 1;
+        energy_th = 0.9;
+        while (idx < length(lambda2))
+            Q = sum(lambda2(1:idx)) / denom;
+            if (Q > energy_th)
+                break;
+            else
+                idx = idx + 1;
+            end
         end
+        HidSize = max([idx 2]);
     end
-    HidSize = max([idx 2]);
 end
 
 % Retrain with the final hidden layer size
@@ -75,9 +80,9 @@ ths = delta:delta:1;
 Fcurve = nan(1, length(ths));
 for k = 1:length(ths)
     t = ths(k);
+    % Encode (target, pred) pairs: 3=TP, 1=FN, 2=FP
     aux = outputs + 2 * (y0 > t);
     TP = sum(aux == 3);
-    TN = sum(aux == 0); %#ok<NASGU>
     FN = sum(aux == 1);
     FP = sum(aux == 2);
     p = TP / (TP + FP);
