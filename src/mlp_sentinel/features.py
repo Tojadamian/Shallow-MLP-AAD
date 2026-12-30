@@ -53,8 +53,8 @@ def compute_spatial_features(spec_img: np.ndarray) -> np.ndarray:
     """Append 24 vectorized 3x3 and 5x5 local spatial features (20 -> 44 channels).
 
     For each of the 6 key channels (B2, B8, B11, RPGI, NDBI, BSI), adds:
-      - mean3: 3x3 (30 m) local mean to smooth noisy/dusty greenhouse pixels
-      - mean5: 5x5 (50 m) local mean to capture block-level homogeneity
+      - mean3: 3x3 local mean to smooth noisy greenhouse pixels
+      - mean5: 5x5 local mean to capture block-level homogeneity
       - std5 : 5x5 local standard deviation (high on urban fabric, lower on roofs)
       - diff5: center - mean5 contrast (highlights isolated bright 1-pixel spikes)
     """

@@ -139,6 +139,7 @@ def test_matlab_csv_loads_if_present():
     if not csv_path.exists():
         pytest.skip("MATLAB synthetic_s2.csv not generated yet.")
     data = load_synthetic_csv(csv_path)
+    assert data["source"] == "data/synthetic_s2.csv"
     assert data["X"].shape == (40000, 10)
     assert data["img"].shape == (200, 200, 10)
     assert data["mask"].shape == (200, 200)

@@ -13,7 +13,7 @@
 %      Saves synthetic_s2.csv and synthetic_s2.mat for exact Python parity.
 %
 %   2) build_dataset('real', band_files_cell, mask_file)
-%      Loads 10 band images (rescaling 20 m bands to the 10 m grid) and a
+%      Loads 10 band images (resizing them to the blue-band grid) and a
 %      binary label mask image.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 function data = build_dataset(mode, arg1, arg2)

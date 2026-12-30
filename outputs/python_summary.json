@@ -1,6 +1,6 @@
 {
   "python_version": "3.9.6",
-  "data_source": "/Users/damianstochla/Documents/Vigo/ADD/module3/practice/data/synthetic_s2.csv",
+  "data_source": "data/synthetic_s2.csv",
   "seed": 42,
   "dataset": {
     "H": 200,

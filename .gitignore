@@ -3,5 +3,7 @@
 /.vscode
 
 *.DS_Store
-*.tiff
-*.png
+/data/almeria/*.tiff
+/outputs/figures/
+__pycache__/
+.pytest_cache/

@@ -28,7 +28,7 @@ def make_west_spatial_split(
       - Inside West (`col < split_col`), we partition the area into a 3 x 4 grid
         of geographic blocks (each ~510 x 450 px) and assign a balanced diagonal
         subset of 3 blocks (block IDs 1, 6, 11) to Spatial Validation.
-      - Any training pixel within `buffer_px` (50 m at 10 m/px) of either a
+      - Any training pixel within `buffer_px` of either a
         Spatial-Val block or the East boundary is excluded from training so no
         5x5 neighborhood window overlaps across splits.
     """

@@ -24,7 +24,7 @@ def _read_single_band(path: Path) -> np.ndarray:
 
 
 def _resize_to_shape(arr: np.ndarray, target_h: int, target_w: int) -> np.ndarray:
-    """Resize a 2D band to the target 10 m grid using nearest-neighbor sampling."""
+    """Resize a 2D band to the reference grid using nearest-neighbor sampling."""
     # Map each target pixel index back to its nearest source pixel coordinate
     h_in, w_in = arr.shape
     r_idx = np.clip(np.round(np.linspace(0, h_in - 1, target_h)).astype(int), 0, h_in - 1)
@@ -66,7 +66,7 @@ def load_real_sentinel2(
     if missing:
         raise ValueError(f"Missing required Sentinel-2 bands: {missing}")
 
-    # Use 10 m Blue band (B2) as the spatial reference grid for all 10 bands
+    # Use the exported blue band as the reference grid for all 10 bands
     ref_band = _read_single_band(Path(band_paths["B2"]))
     target_h, target_w = ref_band.shape
 

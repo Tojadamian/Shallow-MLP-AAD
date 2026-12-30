@@ -6,7 +6,7 @@ from typing import Dict, List
 
 import numpy as np
 
-from .config import BAND_NAMES
+from .config import BAND_NAMES, PROJECT_ROOT
 from .data_real import ALMERIA_DIR, find_almeria_band_paths, load_real_sentinel2
 
 __all__ = [
@@ -57,7 +57,7 @@ def load_synthetic_csv(csv_path: Path) -> Dict[str, object]:
         "row_idx": r_coords,
         "col_idx": c_coords,
         "band_names": list(BAND_NAMES),
-        "source": str(csv_path),
+        "source": csv_path.relative_to(PROJECT_ROOT).as_posix() if csv_path.is_absolute() and csv_path.is_relative_to(PROJECT_ROOT) else str(csv_path),
     }
 
 
