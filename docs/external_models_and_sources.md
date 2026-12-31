@@ -30,13 +30,7 @@ Spectral indices exploit the high reflectance of agricultural plastic films in t
 
 - **PMLI (Plastic-Mulched Landcover Index):** Proposed by Lu, Di & Ye (2014) [2] using Landsat-5 TM and decision trees to separate transparent plastic mulch from soil and vegetation; widely reused as a baseline index in Sentinel-2 comparisons.
 - **PGI and RPGI (Plastic Greenhouse Index / Retrogressive PGI):** Developed by Yang et al. (2017) [3] on medium-resolution satellite imagery (Weifang, China), achieving **91.2% OA** and **Kappa = 0.83** with PGI. RPGI was designed to reduce sensitivity to crops growing underneath plastic roofs.
-- **Sentinel-2 RPGI Adaptation and Sentinel Hub Custom Script:** Ibrahim & Gobin (2021) [4] adapted RPGI to Sentinel-2, achieving **Recall (Sensitivity) > 95%** for plastic and non-plastic greenhouses and **Precision > 90%** for temporary covers and non-plastic greenhouses (with lower precision for plastic greenhouses in their regional subset due to low class representation; F1 and Kappa were not reported). Their formula is published as a ready-to-use Sentinel Hub Custom Script [5]:
-
-  $$
-  \text{RPGI} = \frac{B02}{1 - \left(\frac{B02 + B03 + B08}{3}\right)}
-  $$
-
-  with a default visualization threshold of `0.13` [5].
+- **Sentinel-2 RPGI Adaptation and Sentinel Hub Custom Script:** Ibrahim & Gobin (2021) [4] adapted RPGI to Sentinel-2, achieving **Recall (Sensitivity) > 95%** for plastic and non-plastic greenhouses and **Precision > 90%** for temporary covers and non-plastic greenhouses (with lower precision for plastic greenhouses in their regional subset due to low class representation; F1 and Kappa were not reported). Their formula is published as a ready-to-use Sentinel Hub Custom Script [5], $\text{RPGI} = \frac{B02}{1 - (B02 + B03 + B08)/3}$, with a default visualization threshold of `0.13` [5].
 - **Multi-Temporal PGHI and OBIA in Almería:** Aguilar et al. (2022) [6] compared 14 Sentinel-2 spectral indices across Almería (Spain), Agadir (Morocco), and Antalya (Turkey) in an object-based image analysis (OBIA) framework. In Almería, seasonal statistics of the Plastic GreenHouse Index (`MAX(PGHI)` and `MEAN(PGHI)`) reached **94.09% OA** [6].
 - **IPGHI (Improved Plastic GreenHouse Index):** Senel et al. (2023) [7] benchmarked Sentinel-2 indices across five global sites (Almería, Antalya, Agadir, Weifang, and Nantong). Because raw PGHI misclassified water bodies and bright industrial/white roofs as plastic, they added water and industrial-building masks to create **IPGHI**, reaching **F1 = 93.36%** in Almería (and up to ~90.51% average F1 across sites) [7, 8].
 - **Single-Sensor Index vs. Unsupervised Clustering:** Veettil & Quang (2022) [9] evaluated Sentinel-2 spectral indices in Dalat City (Vietnam) and reported **90.8% OA** (compared to 88.7% for Landsat-8 indices and 73.2% for unsupervised K-Means on Sentinel-2).

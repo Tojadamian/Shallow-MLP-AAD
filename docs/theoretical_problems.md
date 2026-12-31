@@ -207,7 +207,7 @@ v, & -1 < v < 1 \\
 \end{cases}
 ```
 
-*(By continuity, $f(\pm 1) = \pm 1$.)*
+Note: By continuity, $f(\pm 1) = \pm 1$.
 
 Let $x \in \mathbb{R}^d$ be the input vector, $W^{(1)} \in \mathbb{R}^{H \times d}$ and $b^{(1)} \in \mathbb{R}^H$ the hidden-layer parameters, and $W^{(2)} \in \mathbb{R}^{m \times H}$ and $b^{(2)} \in \mathbb{R}^m$ the output-layer parameters:
 
@@ -219,17 +219,17 @@ $$
 
 For the network to stay inside the linear region of $f$ for every input $x$ in the operating domain $\mathcal{X}$, **no neuron in either layer may saturate**:
 
-1. **Hidden layer:** for every hidden neuron $j = 1, \dots, H$ and every $x \in \mathcal{X}$,
+**1. Hidden layer:** For every hidden neuron $j = 1, \dots, H$ and every $x \in \mathcal{X}$,
 
-   $$
-   \left|v_j^{(1)}\right| = \left|\sum_{i=1}^{d} W_{ji}^{(1)} x_i + b_j^{(1)}\right| \le 1.
-   $$
+$$
+\left|v_j^{(1)}\right| = \left|\sum_{i=1}^{d} W_{ji}^{(1)} x_i + b_j^{(1)}\right| \le 1.
+$$
 
-2. **Output layer:** for every output neuron $k = 1, \dots, m$ and every $x \in \mathcal{X}$,
+**2. Output layer:** For every output neuron $k = 1, \dots, m$ and every $x \in \mathcal{X}$,
 
-   $$
-   \left|v_k^{(2)}\right| = \left|\sum_{j=1}^{H} W_{kj}^{(2)} \left(\sum_{i=1}^{d} W_{ji}^{(1)} x_i + b_j^{(1)}\right) + b_k^{(2)}\right| \le 1.
-   $$
+$$
+\left|v_k^{(2)}\right| = \left|\sum_{j=1}^{H} W_{kj}^{(2)} \left(\sum_{i=1}^{d} W_{ji}^{(1)} x_i + b_j^{(1)}\right) + b_k^{(2)}\right| \le 1.
+$$
 
 When both conditions hold, $f(v) = v$ everywhere in the forward pass, so:
 
@@ -238,13 +238,13 @@ y = W^{(2)} W^{(1)} x + \bigl(W^{(2)} b^{(1)} + b^{(2)}\bigr).
 $$
 
 - In general, this is an **affine filter** (linear map plus constant offset).
-- For a **strictly linear filter** (no offset, $y = W_{\text{eq}} x$), we also require the total bias term to be zero:
+- For a **strictly linear filter** (no offset, $y = W_{\text{eq}} x$), the total bias term must also be zero:
 
-  $$
-  W^{(2)} b^{(1)} + b^{(2)} = 0
-  $$
+$$
+W^{(2)} b^{(1)} + b^{(2)} = 0
+$$
 
-  (most simply, $b^{(1)} = 0$ and $b^{(2)} = 0$).
+Most simply, this holds when $b^{(1)} = 0$ and $b^{(2)} = 0$.
 
 ### 3.2 Simple Sufficient Conditions (Matrix Norms)
 

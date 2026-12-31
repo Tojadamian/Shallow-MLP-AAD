@@ -10,13 +10,13 @@ This report investigates literature-backed, practical methods to improve our cur
 
 ## Executive Summary and Baseline Diagnosis
 
-Our current baseline MLP (ported from [Lab02-(MLPsentinel).pdf](../Lab02-%28MLPsentinel%29.pdf)) operates on the real Almería Sentinel-2 L2A scene (`2026-12-28`, `1530 × 2500 = 3,825,000` pixels, `564,659` positive plastic pixels = `14.76%`, 10 raw bands `B2`–`B12`). The pipeline applies `VarianceThreshold(0.0)` $\rightarrow$ `MinMaxScaler(-1, 1)` $\rightarrow$ a single `tanh` hidden layer with `HidSize = 2` (forced by the covariance energy rule $Q > 0.9$), logistic output, Adam (`learning_rate_init = 0.01`, `n_iter_no_change = 20`), and F1 thresholding (`delta = 0.1`, also tested at `delta = 0.01`).
+Our current baseline MLP (ported from [Lab02-(MLPsentinel).pdf](../Lab02-%28MLPsentinel%29.pdf)) operates on the real Almería Sentinel-2 L2A scene (`2026-12-28`, `1530 × 2500 = 3,825,000` pixels, `564,659` positive plastic pixels = `14.76%`, 10 raw bands `B2`–`B12`). The pipeline applies `VarianceThreshold(0.0)` → `MinMaxScaler(-1, 1)` → a single `tanh` hidden layer with `HidSize = 2` (forced by the covariance energy rule $Q > 0.9$), logistic output, Adam (`learning_rate_init = 0.01`, `n_iter_no_change = 20`), and F1 thresholding (`delta = 0.1`, also tested at `delta = 0.01`).
 
 | Baseline Run (Real Almería Scene) | Evaluation Set | Precision | Recall | F1 | ROC-AUC | PR-AUC |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
 | **Exp A-Clean** (no leakage, `delta = 0.01`) | Random Test (15%) | 89.33% | 87.27% | **88.28%** | 0.9857 | 0.9242 |
 | **Exp B** (50/50 undersampling, `th = 0.50`) | Full Scene (14.76%) | 71.07% | 94.72% | **81.21%** | 0.9848 | 0.9140 |
-| **Spatial Split** (West El Ejido 18.94% $\rightarrow$ East) | Unseen East Test (4.02%) | **71.04%** | **81.47%** | **75.90%** | 0.9824 | **0.7598** |
+| **Spatial Split** (West El Ejido 18.94% → East) | Unseen East Test (4.02%) | **71.04%** | **81.47%** | **75.90%** | 0.9824 | **0.7598** |
 
 Inspecting our error maps ([summary_and_roadmap.md](summary_and_roadmap.md)) together with direct statistics of our local raster data reveals **five concrete root causes** behind the `13.25`-point F1 drop on the unseen East region:
 
@@ -54,7 +54,7 @@ An MLP with a small hidden layer cannot easily learn exact rational functions ($
 | Index | Exact Sentinel-2 Formula | Reference | Physical Role & Confounder Suppression |
 | :--- | :--- | :--- | :--- |
 | **PGI** (Plastic Greenhouse Index) | $\dfrac{100 \cdot B2 \cdot (B8 - B4)}{1 - \frac{B2 + B3 + B8}{3}}$ | Yang et al. (2017) | Combines blue plastic scattering ($B2$) with internal vegetation contrast ($B8 - B4$), normalized by background brightness. |
-| **RPGI** (Retrogressive PGI) | $\dfrac{B2}{1 - \frac{B2 + B3 + B8}{3}}$ *(or $\times 100$)* | Yang et al. (2017); Sentinel Hub | Drops $(B8 - B4)$ from PGI so detection remains stable across crop growth stages, fallow greenhouses, and winter cycles. |
+| **RPGI** (Retrogressive PGI) | $\dfrac{B2}{1 - \frac{B2 + B3 + B8}{3}}$ (or ×100) | Yang et al. (2017); Sentinel Hub | Drops $(B8 - B4)$ from PGI so detection remains stable across crop growth stages, fallow greenhouses, and winter cycles. |
 | **PMLI** (Plastic-Mulched Landcover Index) | $\dfrac{B11 - B4}{B11 + B4}$ | Lu et al. (2014) | Contrasts SWIR 1 against Red; separates plastic films from bare soil, dry sand, and open vegetation. |
 | **NDVI** | $\dfrac{B8 - B4}{B8 + B4}$ | Standard optical index | Separates dense open-field vegetation from covered crops, bare soil, concrete, and sea water. |
 | **NDWI** | $\dfrac{B3 - B8}{B3 + B8}$ | McFeeters (1996) | Sharply isolates Mediterranean sea water and coastal ponds ($> 0$) from land and plastic roofs ($< 0$). |
@@ -80,7 +80,7 @@ To verify that these published indices actually separate greenhouses from the **
 | **NDBI** | **−0.2712** | +0.0458 | +0.0163 | **Opposite sign:** strongly separates concrete/urban roofs from plastic |
 | **BSI** | **−0.1282** | +0.1084 | +0.0938 | **Opposite sign:** isolates bare soil and coastal sand from plastic |
 | **MNDWI** | **+0.0984** | −0.4502 | −0.2362 | **Opposite sign:** cleanly separates plastic roofs from dry bright land |
-| **B11 / B12** | **1.6157** | 1.3723 | 1.2339 | Plastic has a markedly steeper SWIR1$\rightarrow$SWIR2 drop than concrete/sand |
+| **B11 / B12** | **1.6157** | 1.3723 | 1.2339 | Plastic has a markedly steeper SWIR1 → SWIR2 drop than concrete/sand |
 | **B8 / B11** | **1.7441** | 0.9124 | 0.9678 | `1.8×` higher on greenhouses than on bright urban/concrete surfaces |
 | **NDVI** | +0.1788 | +0.3129 | +0.1473 | Modest alone vs. bright land, useful for filtering open crops/forests |
 | **NDWI** | −0.1822 | −0.3947 | −0.2333 | Cleanly separates sea water (`median +0.87` over full scene) from land |
@@ -99,9 +99,9 @@ Remote sensing studies show that feeding **local neighborhood statistics** and *
 
 At 10 m resolution, a `3×3` window covers `30 m × 30 m` (one greenhouse span) and a `5×5` window covers `50 m × 50 m` (a greenhouse block plus local surroundings). For a compact subset of high-signal channels—specifically **`B2`, `B8`, `B11`, `RPGI`, `NDBI`, and `BSI`** (6 channels)—we can compute:
 
-1. **Local Mean ($\mu_{w}$ for $w \in \lbrace 3, 5 \rbrace$):** Smooths sensor noise and dusty roof mottling inside greenhouses, recovering false negatives on aged/dusty roofs while suppressing isolated 1-pixel bright glints on roads or roofs.
-2. **Local Standard Deviation ($\sigma_{w}$ for $w \in \lbrace 3, 5 \rbrace$):** Measures local texture heterogeneity. Greenhouse interiors have moderate-to-low local variance in `RPGI`/`B2`, whereas urban districts (alternating bright roofs, dark streets, shadows) and polygon edges exhibit high local variance.
-3. **Center-minus-Local-Mean Contrast ($x - \mu_{5}$):** Explicitly tells the MLP whether a bright pixel is an isolated spike (urban roof/car/glint: $x - \mu_5 \gg 0$) or part of a broad uniform greenhouse roof ($x - \mu_5 \approx 0$).
+1. **Local Mean** ($\mu_{w}$ for $w \in \lbrace 3, 5 \rbrace$): Smooths sensor noise and dusty roof mottling inside greenhouses, recovering false negatives on aged/dusty roofs while suppressing isolated 1-pixel bright glints on roads or roofs.
+2. **Local Standard Deviation** ($\sigma_{w}$ for $w \in \lbrace 3, 5 \rbrace$): Measures local texture heterogeneity. Greenhouse interiors have moderate-to-low local variance in `RPGI`/`B2`, whereas urban districts (alternating bright roofs, dark streets, shadows) and polygon edges exhibit high local variance.
+3. **Center-minus-Local-Mean Contrast** ($x - \mu_{5}$): Explicitly tells the MLP whether a bright pixel is an isolated spike (urban roof/car/glint: $x - \mu_5 \gg 0$) or part of a broad uniform greenhouse roof ($x - \mu_5 \approx 0$).
 4. **Optional Local Min / Max (`3×3`):** Useful selectively on `RPGI` or `B2` to detect whether a dark/edge pixel sits directly next to bright plastic (`max_3x3(RPGI)` high).
 
 **Fast vectorized implementation in our environment:** Using `scipy.ndimage.uniform_filter` (already installed in `scipy 1.13.1`), both local mean and local standard deviation over the full `1530 × 2500` raster run in **under 0.2 seconds per channel** via:
@@ -109,7 +109,8 @@ At 10 m resolution, a `3×3` window covers `30 m × 30 m` (one greenhouse span) 
 ```math
 \mu_w(I) = \text{uniform\_filter}(I, w), \qquad \sigma_w(I) = \sqrt{\max\Bigl(\text{uniform\_filter}(I^2, w) - \mu_w(I)^2, 0\Bigr)}.
 ```
-*(Compute in `float64` before casting back to `float32` to avoid catastrophic cancellation in $\mathbb{E}[I^2] - \mathbb{E}[I]^2$.)* Adding `3×3` and `5×5` mean + std on 4–6 key channels adds only `16–24` tabular features.
+
+Note: Compute in `float64` before casting back to `float32` to avoid catastrophic cancellation in $\mathbb{E}[I^2] - \mathbb{E}[I]^2$. Adding `3×3` and `5×5` mean + std on 4–6 key channels adds only `16–24` tabular features.
 
 ### 2.2 GLCM Texture Features (Haralick Features)
 
@@ -121,7 +122,7 @@ Gray-Level Co-occurrence Matrix (GLCM) features (Haralick et al., 1973) measure 
 
 ### 2.3 Critical Leakage Warning for Spatial Features
 
-Once `3×3` or `5×5` spatial features are added, adjacent pixels share overlapping input windows (`1–2` pixels radius). Under a random pixel split, training and test pixels share the **exact same neighborhood pixels**, causing severe data leakage and artificially inflated random-test F1 (Ploton et al., 2020). Spatial features **must** be evaluated strictly with **spatial block cross-validation** and our **West $\rightarrow$ East holdout test** (Section 5).
+Once `3×3` or `5×5` spatial features are added, adjacent pixels share overlapping input windows (`1–2` pixels radius). Under a random pixel split, training and test pixels share the **exact same neighborhood pixels**, causing severe data leakage and artificially inflated random-test F1 (Ploton et al., 2020). Spatial features **must** be evaluated strictly with **spatial block cross-validation** and our **West → East holdout test** (Section 5).
 
 ---
 
@@ -198,6 +199,7 @@ Instead of deleting majority pixels, weight minority-class errors inside the los
 ```math
 \mathcal{L}_{\text{wBCE}} = -\frac{1}{N}\sum_{i=1}^{N}\Bigl[w_+ y_i \log p_i + (1 - y_i)\log(1 - p_i)\Bigr].
 ```
+
 - **Important environment note:** Direct inspection of our installed `scikit-learn 1.5.2` confirms that `MLPClassifier.fit(self, X, y)` accepts neither `class_weight` nor `sample_weight`. Therefore, in Phase 1 (`scikit-learn`), we should **keep the full real imbalanced training set** (preserving all hard urban/sand negatives, which already beat 50/50 and SMOTE in `PR-AUC`) and apply probability calibration + PR-optimal thresholding.
 - In **Phase 3 (PyTorch)**, `torch.nn.BCEWithLogitsLoss(pos_weight=...)` natively supports class weighting. Use moderate weights (e.g., $w_+ \in [1.5, 3.0]$, softer than full inverse frequency $5.8$) to lift recall on dusty/aged roofs without severely distorting probabilities.
 
@@ -238,7 +240,7 @@ When the target prior $\pi_{\text{new}}$ is **unknown** (as in our unseen East t
 
 **Two direct payoffs for OUR project:**
 1. If any resampled/weighted training scheme is used ($\pi_{\text{train}} = 0.50 \rightarrow \pi_{\text{real}} = 0.1476$), exact closed-form Saerens adjustment immediately removes prior-shift false positives.
-2. In our **West $\rightarrow$ East geographic transfer** ($\pi_{\text{West}} = 0.1894 \rightarrow \pi_{\text{East}} = 0.0402$), running SLD EM on the unlabeled East predictions automatically scales down posteriors by the prior odds ratio ($\approx 0.18\times$), sharply reducing urban false positives in Almería city without peeking at East ground-truth labels!
+2. In our **West → East geographic transfer** ($\pi_{\text{West}} = 0.1894 \rightarrow \pi_{\text{East}} = 0.0402$), running SLD EM on the unlabeled East predictions automatically scales down posteriors by the prior odds ratio ($\approx 0.18\times$), sharply reducing urban false positives in Almería city without peeking at East ground-truth labels!
 
 ### 4.5 Fine PR-Optimal Thresholding (`delta = 0.01` / Exact PR Curve)
 
@@ -251,12 +253,12 @@ Under class imbalance, Precision-Recall (PR) curves and PR-AUC are strictly more
 
 ### 5.1 Spatial Block Cross-Validation (Preventing Autocorrelation Leakage)
 
-Remote sensing pixels exhibit strong spatial autocorrelation: neighboring pixels share identical roof materials, sun angle, atmospheric path, and sensor PSF. Random $k$-fold or random 70/15/15 pixel splits place test pixels immediately beside training pixels, measuring *local interpolation* rather than *geographic generalization* (Roberts et al., 2017; Meyer et al., 2018, 2019; Ploton et al., 2020). Our own West $\rightarrow$ East experiment confirmed this gap empirically (`F1 = 88.28%` random vs. `75.90%` unseen East).
+Remote sensing pixels exhibit strong spatial autocorrelation: neighboring pixels share identical roof materials, sun angle, atmospheric path, and sensor PSF. Random $k$-fold or random 70/15/15 pixel splits place test pixels immediately beside training pixels, measuring *local interpolation* rather than *geographic generalization* (Roberts et al., 2017; Meyer et al., 2018, 2019; Ploton et al., 2020). Our own West → East experiment confirmed this gap empirically (`F1 = 88.28%` random vs. `75.90%` unseen East).
 
 **Recommended validation protocol for our `1530 × 2500` Almería scene:**
 1. **Primary Spatial Block CV (for model selection and hyperparameter tuning):** Partition the scene into a **`3 × 5 = 15` spatial block grid** (each block `510 × 500` pixels $\approx 5.1\text{ km} \times 5.0\text{ km}$, far larger than greenhouse polygons and `5×5` neighborhood windows). Assign each block a group ID and run 5-fold **`sklearn.model_selection.GroupKFold(n_splits=5)`** (assigning blocks across folds in a spatially balanced checkerboard/column-stratified layout so every fold includes both dense greenhouse blocks and urban/coastal blocks). Optionally drop a `5`-pixel (`50 m`) spatial buffer along block borders during training when using `5×5` features to guarantee zero window overlap.
-2. **Final Geographic Holdout Benchmark:** Retain our existing **West (`col < 1800`, El Ejido, `18.94%`) $\rightarrow$ East (`col >= 1800`, Almería city, `4.02%`)** split as an untouched out-of-region test benchmark, using spatial blocks inside West for validation/thresholding.
-3. **Primary metrics:** Always report **Spatial-CV mean $\pm$ std F1 and PR-AUC** plus **West $\rightarrow$ East Test F1, Precision, Recall, and PR-AUC** (never rely on Accuracy alone).
+2. **Final Geographic Holdout Benchmark:** Retain our existing **West (`col < 1800`, El Ejido, `18.94%`) → East (`col >= 1800`, Almería city, `4.02%`)** split as an untouched out-of-region test benchmark, using spatial blocks inside West for validation/thresholding.
+3. **Primary metrics:** Always report **Spatial-CV mean ± std F1 and PR-AUC** plus **West → East Test F1, Precision, Recall, and PR-AUC** (never rely on Accuracy alone).
 
 ### 5.2 Morphological Post-Processing (Cleaning Pixel Maps)
 
@@ -278,18 +280,18 @@ To keep experiments disciplined, reproducible, and directly measurable against o
 
 All steps run immediately in our current `.venv` (`numpy 1.26.4`, `sklearn 1.5.2`, `scipy 1.13.1`):
 
-1. **Fix evaluation first — Spatial Block CV + Exact PR Thresholding:** Add a `3×5` spatial block `GroupKFold(5)` evaluator alongside our West $\rightarrow$ East holdout test, and replace the `delta = 0.1` threshold grid with exact `precision_recall_curve` F1 optimization (`delta = 0.01` / exact breakpoints) on spatial validation folds.
+1. **Fix evaluation first — Spatial Block CV + Exact PR Thresholding:** Add a `3×5` spatial block `GroupKFold(5)` evaluator alongside our West → East holdout test, and replace the `delta = 0.1` threshold grid with exact `precision_recall_curve` F1 optimization (`delta = 0.01` / exact breakpoints) on spatial validation folds.
 2. **Fix outlier compression in scaling:** Clip raw reflectance to `[0.0, 1.0]` (and engineered features to training `[p0.1, p99.9]`) and switch `MinMaxScaler(-1, 1)` to **`RobustScaler`** (also benchmark `Clip + StandardScaler`).
 3. **Unlock MLP capacity and activation:** Bypass `HidSize = 2` and test `hidden_layer_sizes = (32, 16)` and `(64, 32)` with `activation = "relu"`, `learning_rate_init = 1e-3`, `batch_size = 1024`, and tuned L2 regularization `alpha` $\in \lbrace 10^{-4}, 10^{-3}, 10^{-2} \rbrace$.
-4. **Add the 10 verified spectral features (10 $\rightarrow$ 20 inputs):** Append `PGI`, `RPGI`, `PMLI`, `NDVI`, `NDWI`, `MNDWI`, `NDBI`, `BSI`, `NBR2` (or clipped `B11/B12`), and clipped `B8/B11` with the reflectance/denominator numerical guard.
-5. **Add Platt calibration + Saerens SLD prior adjustment:** Calibrate validation probabilities via `CalibratedClassifierCV(method="sigmoid", cv="prefit")` and apply the unsupervised SLD EM adjustment when transferring West $\rightarrow$ East.
+4. **Add the 10 verified spectral features (10 → 20 inputs):** Append `PGI`, `RPGI`, `PMLI`, `NDVI`, `NDWI`, `MNDWI`, `NDBI`, `BSI`, `NBR2` (or clipped `B11/B12`), and clipped `B8/B11` with the reflectance/denominator numerical guard.
+5. **Add Platt calibration + Saerens SLD prior adjustment:** Calibrate validation probabilities via `CalibratedClassifierCV(method="sigmoid", cv="prefit")` and apply the unsupervised SLD EM adjustment when transferring West → East.
 
 ### Phase 2: Local Spatial Context + Morphological Post-Processing (Still a Tabular MLP)
 
 Still requires zero deep-learning frameworks (uses `scipy.ndimage` already in `.venv`):
 
 1. **Add vectorized `3×3` and `5×5` neighborhood statistics:** Compute `mean`, `std`, and center-minus-mean contrast via `scipy.ndimage.uniform_filter` on 6 high-signal channels (`B2`, `B8`, `B11`, `RPGI`, `NDBI`, `BSI`), expanding the tabular vector to ~`38–44` features. Enforce a `5`-pixel border buffer on spatial block boundaries during training.
-2. **Apply validation-tuned morphological post-processing:** Run `binary_opening(3×3)` $\rightarrow$ `binary_closing(3×3)` $\rightarrow$ connected-component minimum-area filter (`scipy.ndimage.label`, tuning `min_pixels` $\in \lbrace 4, 8, 12, 20 \rbrace$ on spatial validation blocks).
+2. **Apply validation-tuned morphological post-processing:** Run `binary_opening(3×3)` → `binary_closing(3×3)` → connected-component minimum-area filter (`scipy.ndimage.label`, tuning `min_pixels` $\in \lbrace 4, 8, 12, 20 \rbrace$ on spatial validation blocks).
 3. **Optional GLCM texture experiment:** Only if urban false positives still dominate East error maps, install `scikit-image` and add 2 lightweight GLCM channels (`Homogeneity` and `Dissimilarity` on quantized `B2`/`RPGI`).
 
 ### Phase 3: Optional PyTorch Tabular MLP Upgrade
@@ -308,17 +310,17 @@ Requires installing `torch` (recommended only after Phases 1 and 2 establish a s
 | **2** | **Replace `HidSize = 2` with `(32, 16)` / `(64, 32)` + `ReLU` + tuned `alpha` + `lr = 1e-3`** | Phase 1 | **High** | Low | None | Severe 25-param underfitting bottleneck |
 | **3** | **Add vectorized `3×3` / `5×5` local mean, std, and contrast** (`scipy.ndimage.uniform_filter`) | Phase 2 | **High** | Medium | None | Isolated urban/road FP & dusty-roof/edge FN |
 | **4** | **Clip outliers + switch `MinMaxScaler` to `RobustScaler` / `StandardScaler`** | Phase 1 | **Medium–High** | Low | None | `4×–5.6×` dynamic-range squashing from `> 1.0` glints |
-| **5** | **Platt calibration + Saerens SLD EM prior-shift adjustment + exact PR threshold** | Phase 1 | **Medium–High** | Low | None | West (`18.9%`) $\rightarrow$ East (`4.0%`) prior shift FP |
+| **5** | **Platt calibration + Saerens SLD EM prior-shift adjustment + exact PR threshold** | Phase 1 | **Medium–High** | Low | None | West (`18.9%`) → East (`4.0%`) prior shift FP |
 | **6** | **Morphological opening/closing + connected-component min-area filter** | Phase 2 | **Medium** | Low | None (`scipy`) | Salt-and-pepper urban/beach FP & dusty roof holes |
 | **7** | **Spatial Block CV (`3×5` blocks, `GroupKFold`)** | Phase 1 | **Foundational** *(measurement)* | Low | None | Spatial autocorrelation leakage in validation |
 | **8** | **PyTorch MLP (`BatchNorm`/`LayerNorm` + `GELU`/`SiLU` + `Dropout` + `AdamW` + `CosineAnnealingLR` + PR-AUC early stopping)** | Phase 3 | **Medium** | Medium–High | `torch` | Accuracy-based early stopping & regularization ceiling |
-| **9** | **Focal Loss ($\gamma = 2$) / weighted `BCEWithLogitsLoss`** | Phase 3 | **Medium** | Medium | `torch` | Easy sea/mountain dominance vs. hard urban/dusty pixels |
+| **9** | **Focal Loss** ($\gamma = 2$) / **weighted `BCEWithLogitsLoss`** | Phase 3 | **Medium** | Medium | `torch` | Easy sea/mountain dominance vs. hard urban/dusty pixels |
 | **10** | **GLCM texture (`Homogeneity`, `Dissimilarity`)** | Phase 2 (opt.) | **Low–Medium** *(over `5×5` std)* | High | `scikit-image` | Remaining dense urban vs. greenhouse texture confusion |
 
 ### 6.2 Recommended Controlled Ablation Protocol
 
 Change **one factor per run** starting from `A-Clean` (`Spatial East F1 = 75.90%`, `PR-AUC = 0.7598`) and record a single table with `Spatial-CV F1`, `Spatial-CV PR-AUC`, `East Test F1`, `East Precision`, `East Recall`, and `East PR-AUC`:
-1. `Baseline (A-Clean)` $\rightarrow$ `Step 1 (+ RobustScaler/clip)` $\rightarrow$ `Step 2 (+ (64,32) ReLU, alpha, lr=1e-3)` $\rightarrow$ `Step 3 (+ 10 spectral indices)` $\rightarrow$ `Step 4 (+ Platt + Saerens SLD + exact PR threshold)` $\rightarrow$ `Step 5 (+ 3×3/5×5 local stats)` $\rightarrow$ `Step 6 (+ morphology & min-area filter)` $\rightarrow$ `Step 7 (optional PyTorch + Focal Loss)`.
+1. `Baseline (A-Clean)` → `Step 1 (+ RobustScaler/clip)` → `Step 2 (+ (64,32) ReLU, alpha, lr=1e-3)` → `Step 3 (+ 10 spectral indices)` → `Step 4 (+ Platt + Saerens SLD + exact PR threshold)` → `Step 5 (+ 3×3/5×5 local stats)` → `Step 6 (+ morphology & min-area filter)` → `Step 7 (optional PyTorch + Focal Loss)`.
 
 ---
 
