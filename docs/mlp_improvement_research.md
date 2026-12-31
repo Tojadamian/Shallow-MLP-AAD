@@ -99,13 +99,16 @@ Remote sensing studies show that feeding **local neighborhood statistics** and *
 
 At 10 m resolution, a `3×3` window covers `30 m × 30 m` (one greenhouse span) and a `5×5` window covers `50 m × 50 m` (a greenhouse block plus local surroundings). For a compact subset of high-signal channels—specifically **`B2`, `B8`, `B11`, `RPGI`, `NDBI`, and `BSI`** (6 channels)—we can compute:
 
-1. **Local Mean ($\mu_{w}$ for $w \in \{3, 5\}$):** Smooths sensor noise and dusty roof mottling inside greenhouses, recovering false negatives on aged/dusty roofs while suppressing isolated 1-pixel bright glints on roads or roofs.
-2. **Local Standard Deviation ($\sigma_{w}$ for $w \in \{3, 5\}$):** Measures local texture heterogeneity. Greenhouse interiors have moderate-to-low local variance in `RPGI`/`B2`, whereas urban districts (alternating bright roofs, dark streets, shadows) and polygon edges exhibit high local variance.
+1. **Local Mean ($\mu_{w}$ for $w \in \lbrace 3, 5 \rbrace$):** Smooths sensor noise and dusty roof mottling inside greenhouses, recovering false negatives on aged/dusty roofs while suppressing isolated 1-pixel bright glints on roads or roofs.
+2. **Local Standard Deviation ($\sigma_{w}$ for $w \in \lbrace 3, 5 \rbrace$):** Measures local texture heterogeneity. Greenhouse interiors have moderate-to-low local variance in `RPGI`/`B2`, whereas urban districts (alternating bright roofs, dark streets, shadows) and polygon edges exhibit high local variance.
 3. **Center-minus-Local-Mean Contrast ($x - \mu_{5}$):** Explicitly tells the MLP whether a bright pixel is an isolated spike (urban roof/car/glint: $x - \mu_5 \gg 0$) or part of a broad uniform greenhouse roof ($x - \mu_5 \approx 0$).
 4. **Optional Local Min / Max (`3×3`):** Useful selectively on `RPGI` or `B2` to detect whether a dark/edge pixel sits directly next to bright plastic (`max_3x3(RPGI)` high).
 
 **Fast vectorized implementation in our environment:** Using `scipy.ndimage.uniform_filter` (already installed in `scipy 1.13.1`), both local mean and local standard deviation over the full `1530 × 2500` raster run in **under 0.2 seconds per channel** via:
-$$\mu_w(I) = \operatorname{uniform\_filter}(I, w), \qquad \sigma_w(I) = \sqrt{\max\!\Bigl(\operatorname{uniform\_filter}(I^2, w) - \mu_w(I)^2,\; 0\Bigr)}.$$
+
+```math
+\mu_w(I) = \text{uniform\_filter}(I, w), \qquad \sigma_w(I) = \sqrt{\max\Bigl(\text{uniform\_filter}(I^2, w) - \mu_w(I)^2, 0\Bigr)}.
+```
 *(Compute in `float64` before casting back to `float32` to avoid catastrophic cancellation in $\mathbb{E}[I^2] - \mathbb{E}[I]^2$.)* Adding `3×3` and `5×5` mean + std on 4–6 key channels adds only `16–24` tabular features.
 
 ### 2.2 GLCM Texture Features (Haralick Features)
@@ -164,9 +167,9 @@ Just ~50 specular-glint pixels collapse the effective dynamic range of nearly th
 
 ### 3.3 Activation Functions: `ReLU`, `GELU`, and `SiLU` vs. `tanh`
 
-As derived in [theoretical_problems.md](theoretical_problems.md), `tanh` has derivative $\operatorname{sech}^2(v) = 1 - \tanh^2(v)$, which vanishes toward `0` whenever pre-activations become large (saturation), slowing convergence in deeper networks.
+As derived in [theoretical_problems.md](theoretical_problems.md), `tanh` has derivative $\mathrm{sech}^2(v) = 1 - \tanh^2(v)$, which vanishes toward `0` whenever pre-activations become large (saturation), slowing convergence in deeper networks.
 - **`ReLU`** ($\max(0, v)$, Glorot et al., 2011): Non-saturating on the positive side, sparse, fast, and directly supported in `scikit-learn` via `MLPClassifier(activation="relu")`. Ideal for **Phase 1 and Phase 2**.
-- **`GELU`** ($v\,\Phi(v)$, Hendrycks & Gimpel, 2016) and **`SiLU` / Swish** ($v\,\sigma(v)$, Elfwing et al., 2018): Smooth, non-monotonic modern activations that eliminate the zero-gradient discontinuity at $v = 0$ and frequently yield slightly better calibration and accuracy in tabular MLPs. Ideal for **Phase 3 (PyTorch)** via `torch.nn.GELU` or `torch.nn.SiLU`.
+- **`GELU`** ($v \cdot \Phi(v)$, Hendrycks & Gimpel, 2016) and **`SiLU` / Swish** ($v \cdot \sigma(v)$, Elfwing et al., 2018): Smooth, non-monotonic modern activations that eliminate the zero-gradient discontinuity at $v = 0$ and frequently yield slightly better calibration and accuracy in tabular MLPs. Ideal for **Phase 3 (PyTorch)** via `torch.nn.GELU` or `torch.nn.SiLU`.
 
 ### 3.4 Regularization and Normalization
 
@@ -191,16 +194,26 @@ Our earlier experiments already proved that naive **50/50 undersampling** damage
 ### 4.1 Class-Weighted Binary Cross-Entropy
 
 Instead of deleting majority pixels, weight minority-class errors inside the loss:
-$$\mathcal{L}_{\text{wBCE}} = -\frac{1}{N}\sum_{i=1}^{N}\Bigl[w_+ y_i \log p_i + (1 - y_i)\log(1 - p_i)\Bigr].$$
+
+```math
+\mathcal{L}_{\text{wBCE}} = -\frac{1}{N}\sum_{i=1}^{N}\Bigl[w_+ y_i \log p_i + (1 - y_i)\log(1 - p_i)\Bigr].
+```
 - **Important environment note:** Direct inspection of our installed `scikit-learn 1.5.2` confirms that `MLPClassifier.fit(self, X, y)` accepts neither `class_weight` nor `sample_weight`. Therefore, in Phase 1 (`scikit-learn`), we should **keep the full real imbalanced training set** (preserving all hard urban/sand negatives, which already beat 50/50 and SMOTE in `PR-AUC`) and apply probability calibration + PR-optimal thresholding.
 - In **Phase 3 (PyTorch)**, `torch.nn.BCEWithLogitsLoss(pos_weight=...)` natively supports class weighting. Use moderate weights (e.g., $w_+ \in [1.5, 3.0]$, softer than full inverse frequency $5.8$) to lift recall on dusty/aged roofs without severely distorting probabilities.
 
 ### 4.2 Focal Loss (For Hard Negatives and Hard Positives)
 
 Lin et al. (2017) introduced **Focal Loss** to solve extreme foreground/background imbalance where easy background pixels overwhelm training gradients:
-$$\text{FL}(p_t) = -\alpha_t (1 - p_t)^\gamma \log(p_t), \qquad p_t = \begin{cases} p, & y = 1 \\ 1 - p, & y = 0. \end{cases}$$
+
+```math
+\text{FL}(p_t) = -\alpha_t (1 - p_t)^\gamma \log(p_t), \qquad p_t = \begin{cases}
+p, & y = 1 \\
+1 - p, & y = 0.
+\end{cases}
+```
+
 - **Why Focal Loss fits Almería remarkably well:** Roughly `80%–85%` of pixels in our scene are *easy negatives* (Mediterranean sea, dark mountains, open vegetation) where $p_t > 0.98$. With $\gamma = 2.0$, $(1 - 0.98)^2 = 0.0004$, shrinking easy-pixel gradients by `2,500×` and concentrating optimization on the exact failure cases seen on our error maps: **hard negatives** (urban roofs, concrete, coastal sand) and **hard positives** (aged/dusty greenhouse roofs and mixed edges).
-- Start with $\gamma \in \{1.5, 2.0\}$ and $\alpha \in \{0.25, 0.50\}$ (keeping all pixels in training), then calibrate output probabilities before thresholding.
+- Start with $\gamma \in \lbrace 1.5, 2.0 \rbrace$ and $\alpha \in \lbrace 0.25, 0.50 \rbrace$ (keeping all pixels in training), then calibrate output probabilities before thresholding.
 
 ### 4.3 Probability Calibration (Platt Scaling and Isotonic Regression)
 
@@ -213,7 +226,9 @@ Neural networks trained with regularization, weighting, or Focal Loss can rank p
 
 Saerens, Latinne, & Decaestecker (2002) showed that if a well-calibrated classifier is trained under class prior $\pi_{\text{train}} = P_{\text{train}}(y=1)$ and deployed on a target scene with a different prior $\pi_{\text{new}} = P_{\text{new}}(y=1)$ (while class-conditional spectra $p(x \mid y)$ remain similar), Bayes' theorem gives the exact adjusted posterior probability without retraining:
 
-$$p_{\text{new}}(y=1 \mid x) = \frac{\dfrac{\pi_{\text{new}}}{\pi_{\text{train}}}\, p_{\text{train}}(y=1 \mid x)}{\dfrac{\pi_{\text{new}}}{\pi_{\text{train}}}\, p_{\text{train}}(y=1 \mid x) + \dfrac{1 - \pi_{\text{new}}}{1 - \pi_{\text{train}}}\,\bigl(1 - p_{\text{train}}(y=1 \mid x)\bigr)}.$$
+$$
+p_{\text{new}}(y=1 \mid x) = \frac{\dfrac{\pi_{\text{new}}}{\pi_{\text{train}}} \cdot p_{\text{train}}(y=1 \mid x)}{\dfrac{\pi_{\text{new}}}{\pi_{\text{train}}} \cdot p_{\text{train}}(y=1 \mid x) + \dfrac{1 - \pi_{\text{new}}}{1 - \pi_{\text{train}}} \cdot \bigl(1 - p_{\text{train}}(y=1 \mid x)\bigr)}.
+$$
 
 When the target prior $\pi_{\text{new}}$ is **unknown** (as in our unseen East test region!), the **SLD Expectation-Maximization (EM)** loop estimates $\hat{\pi}_{\text{new}}$ directly from the unlabeled target probabilities:
 1. Initialize $\hat{\pi}^{(0)} = \pi_{\text{train}}$.
@@ -228,7 +243,7 @@ When the target prior $\pi_{\text{new}}$ is **unknown** (as in our unseen East t
 ### 4.5 Fine PR-Optimal Thresholding (`delta = 0.01` / Exact PR Curve)
 
 Under class imbalance, Precision-Recall (PR) curves and PR-AUC are strictly more informative than ROC curves or Accuracy (Saito & Rehmsmeier, 2015). Instead of searching a coarse `delta = 0.1` grid (`0.1, 0.2, ..., 0.9`), which clipped near `0.90` in our hybrid experiments:
-- Compute the **exact** validation PR curve via `sklearn.metrics.precision_recall_curve(y_val, prob_val)`, evaluate $F_1(\tau) = \frac{2 P(\tau) R(\tau)}{P(\tau) + R(\tau)}$ at all breakpoints (or a fine `delta = 0.01` grid), and select the optimal threshold $\tau^*$ strictly on the validation set (or automate via `sklearn.model_selection.TunedThresholdClassifierCV`, supported in our `sklearn 1.5.2`).
+- Compute the **exact** validation PR curve via `sklearn.metrics.precision_recall_curve(y_val, prob_val)`, evaluate $F_1(\tau) = \frac{2 P(\tau) R(\tau)}{P(\tau) + R(\tau)}$ at all breakpoints (or a fine `delta = 0.01` grid), and select the optimal threshold $\tau^{\ast}$ strictly on the validation set (or automate via `sklearn.model_selection.TunedThresholdClassifierCV`, supported in our `sklearn 1.5.2`).
 
 ---
 
@@ -250,7 +265,7 @@ Pixel-level classifiers—even with `5×5` features—still produce isolated 1�
 1. **Binary Opening (`scipy.ndimage.binary_opening`, `3×3` cross or square structuring element):** Erosion followed by dilation. Deletes isolated 1–2 pixel bright spikes (roads, small urban rooftops, coastal glints) and breaks thin false bridges between roads and greenhouses.
 2. **Binary Closing (`scipy.ndimage.binary_closing`, `3×3` structuring element):** Dilation followed by erosion. Fills small internal holes caused by dark shadows between adjacent greenhouse spans or heavily dusted roof patches, restoring polygon solidity.
 3. **Connected-Component Minimum-Area Sieving:** Label 8-connected foreground regions (`scipy.ndimage.label` in our installed `scipy 1.13.1`, or `skimage.morphology.remove_small_objects`) and remove any component smaller than a physically grounded minimum mapping unit `min_pixels`.
-   - At 10 m resolution, 1 pixel = `100 m²`. Commercial Almería greenhouses are rarely smaller than `500–1,000 m²` (`5–10` pixels). Testing `min_pixels` $\in \{0, 4, 8, 12, 20\}$ **strictly on spatial validation blocks** removes tiny isolated urban-roof false positives with minimal recall loss.
+   - At 10 m resolution, 1 pixel = `100 m²`. Commercial Almería greenhouses are rarely smaller than `500–1,000 m²` (`5–10` pixels). Testing `min_pixels` $\in \lbrace 0, 4, 8, 12, 20 \rbrace$ **strictly on spatial validation blocks** removes tiny isolated urban-roof false positives with minimal recall loss.
    - *(Rule: Tune morphological order/structuring size/`min_pixels` only on spatial validation folds, and report both raw-pixel and post-processed metrics so improvements from the MLP itself are never confounded with post-processing.)*
 
 ---
@@ -265,7 +280,7 @@ All steps run immediately in our current `.venv` (`numpy 1.26.4`, `sklearn 1.5.2
 
 1. **Fix evaluation first — Spatial Block CV + Exact PR Thresholding:** Add a `3×5` spatial block `GroupKFold(5)` evaluator alongside our West $\rightarrow$ East holdout test, and replace the `delta = 0.1` threshold grid with exact `precision_recall_curve` F1 optimization (`delta = 0.01` / exact breakpoints) on spatial validation folds.
 2. **Fix outlier compression in scaling:** Clip raw reflectance to `[0.0, 1.0]` (and engineered features to training `[p0.1, p99.9]`) and switch `MinMaxScaler(-1, 1)` to **`RobustScaler`** (also benchmark `Clip + StandardScaler`).
-3. **Unlock MLP capacity and activation:** Bypass `HidSize = 2` and test `hidden_layer_sizes = (32, 16)` and `(64, 32)` with `activation = "relu"`, `learning_rate_init = 1e-3`, `batch_size = 1024`, and tuned L2 regularization `alpha` $\in \{10^{-4}, 10^{-3}, 10^{-2}\}$.
+3. **Unlock MLP capacity and activation:** Bypass `HidSize = 2` and test `hidden_layer_sizes = (32, 16)` and `(64, 32)` with `activation = "relu"`, `learning_rate_init = 1e-3`, `batch_size = 1024`, and tuned L2 regularization `alpha` $\in \lbrace 10^{-4}, 10^{-3}, 10^{-2} \rbrace$.
 4. **Add the 10 verified spectral features (10 $\rightarrow$ 20 inputs):** Append `PGI`, `RPGI`, `PMLI`, `NDVI`, `NDWI`, `MNDWI`, `NDBI`, `BSI`, `NBR2` (or clipped `B11/B12`), and clipped `B8/B11` with the reflectance/denominator numerical guard.
 5. **Add Platt calibration + Saerens SLD prior adjustment:** Calibrate validation probabilities via `CalibratedClassifierCV(method="sigmoid", cv="prefit")` and apply the unsupervised SLD EM adjustment when transferring West $\rightarrow$ East.
 
@@ -274,7 +289,7 @@ All steps run immediately in our current `.venv` (`numpy 1.26.4`, `sklearn 1.5.2
 Still requires zero deep-learning frameworks (uses `scipy.ndimage` already in `.venv`):
 
 1. **Add vectorized `3×3` and `5×5` neighborhood statistics:** Compute `mean`, `std`, and center-minus-mean contrast via `scipy.ndimage.uniform_filter` on 6 high-signal channels (`B2`, `B8`, `B11`, `RPGI`, `NDBI`, `BSI`), expanding the tabular vector to ~`38–44` features. Enforce a `5`-pixel border buffer on spatial block boundaries during training.
-2. **Apply validation-tuned morphological post-processing:** Run `binary_opening(3×3)` $\rightarrow$ `binary_closing(3×3)` $\rightarrow$ connected-component minimum-area filter (`scipy.ndimage.label`, tuning `min_pixels` $\in \{4, 8, 12, 20\}$ on spatial validation blocks).
+2. **Apply validation-tuned morphological post-processing:** Run `binary_opening(3×3)` $\rightarrow$ `binary_closing(3×3)` $\rightarrow$ connected-component minimum-area filter (`scipy.ndimage.label`, tuning `min_pixels` $\in \lbrace 4, 8, 12, 20 \rbrace$ on spatial validation blocks).
 3. **Optional GLCM texture experiment:** Only if urban false positives still dominate East error maps, install `scikit-image` and add 2 lightweight GLCM channels (`Homogeneity` and `Dissimilarity` on quantized `B2`/`RPGI`).
 
 ### Phase 3: Optional PyTorch Tabular MLP Upgrade
@@ -282,7 +297,7 @@ Still requires zero deep-learning frameworks (uses `scipy.ndimage` already in `.
 Requires installing `torch` (recommended only after Phases 1 and 2 establish a strong `scikit-learn` ceiling):
 
 1. **Modern Tabular MLP block:** `Linear → BatchNorm1d (or LayerNorm) → GELU / SiLU → Dropout(0.15)` with widths `(64, 32)` or `(128, 64, 32)` (and an optional residual skip connection following Gorishniy et al., 2021).
-2. **Imbalance-aware loss without undersampling:** Train on all real imbalanced pixels using **Focal Loss** ($\gamma = 2.0$, $\alpha \in \{0.25, 0.50\}$) and compare against moderate class-weighted **`BCEWithLogitsLoss(pos_weight=2.0)`**.
+2. **Imbalance-aware loss without undersampling:** Train on all real imbalanced pixels using **Focal Loss** ($\gamma = 2.0$, $\alpha \in \lbrace 0.25, 0.50 \rbrace$) and compare against moderate class-weighted **`BCEWithLogitsLoss(pos_weight=2.0)`**.
 3. **Modern optimization & PR-AUC early stopping:** Train with **`AdamW`** (`lr = 1e-3`, `weight_decay = 1e-3`), **`CosineAnnealingLR`**, `batch_size = 2048`, and **early stopping on spatial-validation PR-AUC** (fixing `scikit-learn`'s accuracy-based stopping limitation), followed by Platt calibration + Saerens SLD prior adjustment + Phase 2 morphology.
 
 ### 6.1 Master Priority Ranking Table
