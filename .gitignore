@@ -1,8 +1,9 @@
 /.venv
-/__pycache__
 /.vscode
+/MathWorks/
 
 *.DS_Store
+*.pyc
 /data/almeria/*.tiff
 /outputs/figures/
 __pycache__/

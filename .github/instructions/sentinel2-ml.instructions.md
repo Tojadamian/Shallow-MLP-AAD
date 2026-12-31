@@ -18,7 +18,7 @@ applyTo: "**/*.py,**/*.m"
 - **Glint outliers & spectral indices:** Clip raw L2A reflectance to `[0, 0.99]` and guard `PGI`/`RPGI` denominators with `max(1 - mean(B2, B3, B8), 0.05)`. Prefer `PercentileClipper + RobustScaler` over `MinMaxScaler`.
 
 ## Thresholding & Evaluation
-- **`>=` vs. `>` threshold alignment:** `sklearn.metrics.precision_recall_curve` evaluates `p >= th`, while `compute_metrics` and masks use strict `p > th`. Place thresholds at the midpoint `0.5 * (ths[best_idx - 1] + ths[best_idx])` (or `max(ths[0] - 1e-6, 0.0)` when `best_idx == 0`).
+- **`>=` vs. `>` threshold alignment:** `sklearn.metrics.precision_recall_curve` evaluates `p >= th`, while `compute_metrics` and masks use strict `p > th`. Place thresholds at the midpoint `0.5 * (ths[best_idx - 1] + ths[best_idx])` (or `0.5 * ths[0]` when `best_idx == 0`).
 - **Imbalanced & spatial validation:** Never tune thresholds or balance on the test split. Report `PR-AUC`, `ROC-AUC`, `Precision`, `Recall`, and `F1` on both real-prior random splits and geographic spatial splits (using a border buffer `>=` local window radius when adding `3x3`/`5x5` features).
 
 ## Verification After Edits

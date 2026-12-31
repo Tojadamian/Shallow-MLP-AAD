@@ -24,6 +24,9 @@ wc -l src/mlp_sentinel/*.py tests/*.py matlab/*.m
 .venv/bin/python -m py_compile src/mlp_sentinel/*.py tests/*.py
 .venv/bin/pytest -v
 
+# Verify real Almeria scene before running real-scene pipelines
+PYTHONPATH=src .venv/bin/python -m mlp_sentinel.verify_scene
+
 # Run pipelines (synthetic, real Almeria, model benchmark, v2 MLP ablation)
 PYTHONPATH=src .venv/bin/python -m mlp_sentinel.pipeline
 PYTHONPATH=src .venv/bin/python -m mlp_sentinel.pipeline_almeria
