@@ -146,6 +146,7 @@ def run_all_experiments(
 
 
 def main() -> None:
+    """Parse CLI arguments and run the synthetic Lab 02 pipeline."""
     parser = argparse.ArgumentParser(description="Run Lab 02 Sentinel-2 MLP experiments in Python.")
     parser.add_argument("--csv", type=Path, default=DATA_DIR / "synthetic_s2.csv")
     parser.add_argument("--seed", type=int, default=42)

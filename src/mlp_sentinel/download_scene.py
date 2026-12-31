@@ -20,6 +20,7 @@ def build_request(band: str, reference: dict) -> dict:
     """Build one single-band reflectance request on the reference grid."""
     if band not in BANDS:
         raise ValueError(f"Unknown band: {band}")
+    # Build a single-band float32 reflectance evalscript for the Sentinel Hub Process API
     date = reference["date"]
     script = (
         '//VERSION=3\nfunction setup() { return {'
@@ -50,6 +51,7 @@ def build_request(band: str, reference: dict) -> dict:
 
 def download_scene(folder: Path, reference: dict, client_id: str, client_secret: str) -> None:
     """Download missing bands without replacing any existing files."""
+    # Exchange OAuth client credentials for a short-lived bearer token
     form = urlencode({
         "grant_type": "client_credentials", "client_id": client_id, "client_secret": client_secret,
     }).encode("utf-8")
@@ -57,6 +59,7 @@ def download_scene(folder: Path, reference: dict, client_id: str, client_secret:
     with urlopen(request, timeout=60) as response:
         token = json.load(response)["access_token"]
 
+    # Request each missing band and verify its format, dtype, and grid dimensions before saving
     date = reference["date"]
     for band in BANDS:
         matches = list(folder.glob(f"*_{band}_(Raw).tiff"))
@@ -73,6 +76,7 @@ def download_scene(folder: Path, reference: dict, client_id: str, client_secret:
         )
         with urlopen(request, timeout=300) as response:
             content = response.read()
+        # Validate that the service returned a float32 GeoTIFF matching the reference grid
         with Image.open(io.BytesIO(content)) as image:
             if (image.format != "TIFF" or image.mode != "F"
                     or image.size != (reference["width"], reference["height"])):
@@ -84,6 +88,7 @@ def download_scene(folder: Path, reference: dict, client_id: str, client_secret:
 
 
 def main() -> None:
+    """Prompt for Copernicus OAuth credentials and download missing Almeria bands."""
     reference = json.loads((ALMERIA_DIR / "scene_reference.json").read_text(encoding="utf-8"))
     client_id = input("Copernicus OAuth client ID: ").strip()
     client_secret = getpass.getpass("Copernicus OAuth client secret: ")

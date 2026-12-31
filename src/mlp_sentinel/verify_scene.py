@@ -20,6 +20,7 @@ def verify_scene(folder: Path, reference: Dict[str, object]) -> List[str]:
     expected_scale = ((east - west) / width, (north - south) / height)
     errors: List[str] = []
 
+    # Verify that the saved binary mask matches the recorded grid and SHA-256 hash
     with Image.open(folder / "mask.png") as mask:
         if mask.mode != "L" or mask.size != (width, height):
             errors.append("Mask must be a single-channel image on the original grid.")
@@ -33,15 +34,17 @@ def verify_scene(folder: Path, reference: Dict[str, object]) -> List[str]:
             if image.mode != "F" or image.size != (width, height):
                 errors.append(f"{band}: expected a {width} x {height} float32 TIFF.")
                 continue
+            # Check GeoTIFF tags: ModelTiepoint (33922), ModelPixelScale (33550), GeoKeys (34735)
             tie = image.tag_v2.get(33922)
             scale = image.tag_v2.get(33550)
             keys = image.tag_v2.get(34735, ())
             entries = [keys[i:i + 4] for i in range(4, len(keys), 4)]
-            crs_ok = (2048, 0, 1, 4326) in entries
+            crs_ok = (2048, 0, 1, 4326) in entries  # GeographicTypeGeoKey = EPSG:4326
             if (not tie or not scale or not crs_ok
                     or not np.allclose(tie[:6], (0, 0, 0, west, north, 0), rtol=0, atol=1e-9)
                     or not np.allclose(scale[:2], expected_scale, rtol=0, atol=1e-12)):
                 errors.append(f"{band}: GeoTIFF grid or CRS differs from the original.")
+            # Hash raw little-endian float32 pixel bytes independently of TIFF compression
             pixels = np.asarray(image, dtype="<f4")
             digest = hashlib.sha256(pixels.tobytes(order="C")).hexdigest()
             if digest != reference["band_pixel_sha256"][band]:
@@ -50,6 +53,7 @@ def verify_scene(folder: Path, reference: Dict[str, object]) -> List[str]:
 
 
 def main() -> None:
+    """Verify local Almeria bands and mask against data/almeria/scene_reference.json."""
     reference = json.loads((ALMERIA_DIR / "scene_reference.json").read_text(encoding="utf-8"))
     errors = verify_scene(ALMERIA_DIR, reference)
     if errors:

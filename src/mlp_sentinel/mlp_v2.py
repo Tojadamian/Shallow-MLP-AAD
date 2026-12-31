@@ -21,18 +21,19 @@ class PercentileClipper(BaseEstimator, TransformerMixin):
     """
 
     def __init__(self, low_pct: float = 0.1, high_pct: float = 99.9) -> None:
+        """Store lower and upper quantile limits for clipping."""
         self.low_pct = low_pct
         self.high_pct = high_pct
 
     def fit(self, X: np.ndarray, y: Optional[np.ndarray] = None) -> "PercentileClipper":
-        # Store per-column quantile bounds from training data only
+        """Compute per-feature quantile bounds from training data only."""
         arr = np.asarray(X, dtype=np.float32)
         self.low_ = np.percentile(arr, self.low_pct, axis=0).astype(np.float32)
         self.high_ = np.percentile(arr, self.high_pct, axis=0).astype(np.float32)
         return self
 
     def transform(self, X: np.ndarray) -> np.ndarray:
-        # Clamp unseen values into the fitted training quantile bounds
+        """Clamp input values into the fitted training quantile bounds."""
         arr = np.asarray(X, dtype=np.float32)
         return np.clip(arr, self.low_, self.high_)
 
@@ -92,7 +93,7 @@ def train_mlp_v2(
 ) -> Tuple[Pipeline, object, float, float, Dict[str, object]]:
     """Train v2 MLP strictly on train, calibrate and tune thresholds strictly on val.
 
-    Returns (pipeline, platt_calibrator, raw_th, calibrated_th, training_record).
+    Returns (pipeline, calibrator, raw_th, calibrated_th, training_record).
     """
     pipe = build_mlp_v2_pipeline(
         hidden_layers=hidden_layers,

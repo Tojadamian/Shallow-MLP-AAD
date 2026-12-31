@@ -7,8 +7,8 @@
 %
 % Modes:
 %   1) build_dataset('synthetic', output_dir, seed)
-%      Generates a realistic 200 x 200 scene with ~3.24% plastic pixels
-%      (similar class ratio to the Almeria image in Lab02 PDF), plus
+%      Generates a realistic 200 x 200 scene with 3.96% plastic pixels (1,584 px,
+%      similar to the 3.24% ratio in the Almeria image in Lab02 PDF), plus
 %      water, land, and bright clouds/sand that partially overlap with plastic.
 %      Saves synthetic_s2.csv and synthetic_s2.mat for exact Python parity.
 %
@@ -80,7 +80,7 @@ W = 200;
 coast = 82 + 12 * sin(cc / 25) + 6 * cos(cc / 11);
 is_land = rr < coast;
 
-% Two plastic greenhouse clusters on land (~3.24% total pixels = ~1,296 px)
+% Two plastic greenhouse clusters on land (3.96% total pixels = 1,584 px)
 cluster1 = ((rr - 56) / 14).^2 + ((cc - 52) / 22).^2 <= 1;
 cluster2 = ((rr - 48) / 11).^2 + ((cc - 134) / 18).^2 <= 1;
 is_plastic = is_land & (cluster1 | cluster2);

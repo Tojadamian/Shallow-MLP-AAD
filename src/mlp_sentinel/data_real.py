@@ -20,7 +20,8 @@ def _read_single_band(path: Path) -> np.ndarray:
     except ImportError:
         from PIL import Image
 
-        return np.asarray(Image.open(path), dtype=np.float32)
+        with Image.open(path) as img:
+            return np.asarray(img, dtype=np.float32)
 
 
 def _resize_to_shape(arr: np.ndarray, target_h: int, target_w: int) -> np.ndarray:

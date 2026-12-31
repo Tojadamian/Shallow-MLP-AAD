@@ -29,6 +29,7 @@ def _reference():
 def test_verify_scene_detects_wrong_pixels_and_grid(tmp_path):
     reference, pixels, mask = _reference()
     Image.fromarray(mask).save(tmp_path / "mask.png")
+    # Write valid GeoTIFF grid tags (pixel scale, tiepoint, and EPSG:4326 key)
     tags = TiffImagePlugin.ImageFileDirectory_v2()
     tags[33550] = (1.0, 1.0, 0.0)
     tags[33922] = (0.0, 0.0, 0.0, 0.0, 2.0, 0.0)
@@ -60,6 +61,7 @@ def test_download_request_and_existing_files(tmp_path, monkeypatch):
     Image.fromarray(np.zeros((2, 2), dtype=np.float32)).save(image, format="TIFF")
     tiff_bytes = image.getvalue()
 
+    # Mock Copernicus OAuth token endpoint and Process API TIFF responses
     def fake_open(request, timeout):
         requests.append(request)
         if "openid-connect" in request.full_url:
@@ -84,6 +86,7 @@ def test_download_rejects_wrong_image(tmp_path, monkeypatch):
     image = io.BytesIO()
     Image.fromarray(np.zeros((2, 2), dtype=np.uint8)).save(image, format="TIFF")
 
+    # Return an invalid uint8 TIFF instead of float32 to verify strict format rejection
     def fake_open(request, timeout):
         if "openid-connect" in request.full_url:
             return io.BytesIO(b'{"access_token": "test-token"}')
