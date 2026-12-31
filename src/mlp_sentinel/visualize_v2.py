@@ -47,10 +47,10 @@ def save_v2_ablation_plot(
 
     ax1.set_xticks(x)
     ax1.set_xticklabels(names, rotation=16, ha="right", fontsize=8.5)
-    ax1.set_ylim(50, 106)
+    ax1.set_ylim(50, 114)
     ax1.set_ylabel("Score (%)")
     ax1.set_title("Unseen East Almeria City: Controlled MLP v2 Ablation")
-    ax1.legend(fontsize=7.5, loc="lower right", ncol=2)
+    ax1.legend(fontsize=7.5, loc="upper center", ncol=3, framealpha=0.92)
     ax1.grid(True, axis="y", alpha=0.3)
 
     # Zoomed ROC curves on unseen East (FPR in [0, 0.15])

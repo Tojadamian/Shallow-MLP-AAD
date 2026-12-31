@@ -54,7 +54,7 @@ def save_almeria_dashboard(
     save_path: Path,
 ) -> None:
     """Save 2x4 real Almeria dashboard (RGB, mask, ROC, prob map, overlays, bars)."""
-    fig, axes = plt.subplots(2, 4, figsize=(18, 8.0))
+    fig, axes = plt.subplots(2, 4, figsize=(18, 8.6))
 
     # Top row: RGB scene, manual mask, ROC curves, and continuous Exp A probabilities
     axes[0, 0].imshow(rgb); axes[0, 0].set_title("Almeria S2 L2A RGB (2026-12-28)"); axes[0, 0].axis("off")
@@ -112,7 +112,7 @@ def save_almeria_dashboard(
         fontweight="bold",
     )
     fig.tight_layout(rect=[0, 0, 1, 0.94])
-    fig.subplots_adjust(hspace=0.35)
+    fig.subplots_adjust(hspace=0.46)
     save_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(save_path, dpi=150)
     plt.close(fig)
@@ -130,7 +130,7 @@ def save_error_map(
     save_path: Path,
 ) -> None:
     """Save color-coded error maps: cyan=TP, red=FP, yellow=FN."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 5.5))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6.0))
     ax1.imshow(color_error_overlay(rgb, mask, valid_2d, pred_a, dim=0.6))
     ax1.set_title(
         f"Exp A-Clean Error Map (full scene, th=val)\n"
@@ -149,7 +149,7 @@ def save_error_map(
     )
     ax2.axis("off")
 
-    fig.tight_layout(rect=[0, 0, 1, 0.92])
+    fig.tight_layout(pad=1.2)
     save_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(save_path, dpi=150)
     plt.close(fig)
